@@ -1,0 +1,171 @@
+{
+  "name": "vma-analyzer",
+  "displayName": "VMA Static Analyzer",
+  "description": "Underlines issues found by the VMA-Studio static analyzer (rules 501, 502, 517, 523, 560, 570, 593, 606) directly in C/C++ code.",
+  "version": "0.3.0",
+  "publisher": "vma-studio",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.75.0"
+  },
+  "categories": [
+    "Linters",
+    "Programming Languages"
+  ],
+  "keywords": [
+    "c++",
+    "cpp",
+    "static analysis",
+    "clang",
+    "linter"
+  ],
+  "activationEvents": [
+    "onLanguage:cpp",
+    "onLanguage:c",
+    "workspaceContains:**/*.{c,cc,cpp,cxx,h,hh,hpp,hxx}"
+  ],
+  "main": "./extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "vmaAnalyzer.analyzeFile",
+        "title": "VMA: Analyze Current File"
+      },
+      {
+        "command": "vmaAnalyzer.analyzeProject",
+        "title": "VMA: Analyze Whole Project"
+      },
+      {
+        "command": "vmaAnalyzer.clear",
+        "title": "VMA: Clear Warnings"
+      },
+      {
+        "command": "vmaAnalyzer.showOutput",
+        "title": "VMA: Show Log"
+      },
+      {
+        "command": "vmaAnalyzer.regenerate",
+        "title": "VMA: Re-detect Project Configuration"
+      }
+    ],
+    "configuration": {
+      "title": "VMA Static Analyzer",
+      "properties": {
+        "vmaAnalyzer.executablePath": {
+          "type": "string",
+          "default": "vma-analyzer",
+          "markdownDescription": "Path to the analyzer binary, or its name if it is on `PATH` (default `vma-analyzer`). Supports `${workspaceFolder}`, `${fileDirname}` and `~`. Empty = default."
+        },
+        "vmaAnalyzer.compilerArgs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "-std=c++20"
+          ],
+          "markdownDescription": "Compiler flags passed after `--` when the project has no `compile_commands.json`/CMake (e.g. `-std=c++20`, `-DDEBUG`). Include folders are guessed automatically."
+        },
+        "vmaAnalyzer.compileCommandsDir": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Folder with `compile_commands.json`. **Usually not needed** – it is detected automatically. Set it only to override detection."
+        },
+        "vmaAnalyzer.autoDetect": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Automatically find project settings: `compile_commands.json` (root, `build/`, `cmake-build-*`, …), otherwise `CMakeLists.txt`, otherwise guess `include/`/`src/` folders."
+        },
+        "vmaAnalyzer.autoGenerateCompileCommands": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "For CMake projects without `compile_commands.json`, run `cmake` once to generate it in the extension's own storage (nothing is written into your project)."
+        },
+        "vmaAnalyzer.cmakePath": {
+          "type": "string",
+          "default": "cmake",
+          "description": "Path to cmake used for auto-generation."
+        },
+        "vmaAnalyzer.cmakeArgs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "markdownDescription": "Extra arguments for the auto-generation `cmake` run, e.g. `-DLLVM_DIR=/usr/lib/llvm-18/lib/cmake/llvm`."
+        },
+        "vmaAnalyzer.rules": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Comma-separated rules to run, e.g. `501,517`. Empty = all rules."
+        },
+        "vmaAnalyzer.runOnSave": {
+          "type": "boolean",
+          "default": true,
+          "description": "Analyze a file every time it is saved."
+        },
+        "vmaAnalyzer.runOnOpen": {
+          "type": "boolean",
+          "default": true,
+          "description": "Analyze a file when it is opened."
+        },
+        "vmaAnalyzer.analyzeProjectOnStartup": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Analyze **all** C/C++ files of the opened folder when VS Code starts, so every issue is listed in the Problems panel without opening each file."
+        },
+        "vmaAnalyzer.exclude": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "**/build/**",
+            "**/out/**",
+            "**/cmake-build-*/**",
+            "**/.git/**",
+            "**/node_modules/**",
+            "**/third_party/**",
+            "**/3rdparty/**",
+            "**/external/**",
+            "**/vendor/**",
+            "**/_deps/**"
+          ],
+          "markdownDescription": "Glob patterns of folders/files skipped by **VMA: Analyze Whole Project**."
+        },
+        "vmaAnalyzer.maxProjectFiles": {
+          "type": "number",
+          "default": 1000,
+          "description": "Upper limit of files analyzed in a whole-project run."
+        },
+        "vmaAnalyzer.parallelJobs": {
+          "type": "number",
+          "default": 0,
+          "description": "How many files to analyze in parallel (0 = half of CPU cores)."
+        },
+        "vmaAnalyzer.showCompilerErrors": {
+          "type": "boolean",
+          "default": true,
+          "description": "Also underline compilation errors reported by Clang (the analyzer cannot check code that does not compile)."
+        },
+        "vmaAnalyzer.timeoutSeconds": {
+          "type": "number",
+          "default": 30,
+          "description": "Kill the analyzer if it runs longer than this."
+        }
+      }
+    },
+    "menus": {
+      "explorer/context": [
+        {
+          "command": "vmaAnalyzer.analyzeProject",
+          "group": "z_vma"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "test": "node test/runner.test.js",
+    "package": "npx --yes @vscode/vsce package --allow-missing-repository"
+  }
+}
