@@ -21,6 +21,7 @@
 using namespace clang::tooling;
 using namespace llvm;
 
+// ───────────────────────────── CLI options ─────────────────────────────
 static cl::OptionCategory AnalyzerCategory("Custom Static Analyzer Options");
 
 static cl::opt<std::string> RulesOpt(
@@ -28,12 +29,23 @@ static cl::opt<std::string> RulesOpt(
     cl::desc("Comma-separated list of rules to run, e.g. --rules=501,517 (default: all)"),
     cl::value_desc("ids"), cl::cat(AnalyzerCategory));
 
+static cl::opt<OutputFormat> Format(
+    "format", cl::desc("Output format"),
+    cl::values(clEnumValN(OutputFormat::Text, "text", "Human-readable, clang-style (default)"),
+               clEnumValN(OutputFormat::Json, "json", "JSON array, for editor integrations")),
+    cl::init(OutputFormat::Text), cl::cat(AnalyzerCategory));
+
 static cl::opt<bool> NoColor(
     "no-color", cl::desc("Disable colored output (also respects NO_COLOR env variable)"),
     cl::cat(AnalyzerCategory));
 
 static cl::opt<bool> NoSummary(
     "no-summary", cl::desc("Do not print the per-rule summary at the end"),
+    cl::cat(AnalyzerCategory));
+
+static cl::opt<bool> IncludeHeaders(
+    "include-headers",
+    cl::desc("Also report issues found in included headers (default: only the checked file)"),
     cl::cat(AnalyzerCategory));
 
 static cl::opt<bool> ListRules(
@@ -50,8 +62,12 @@ static cl::extrahelp MoreHelp(
     "  analyzer main.cpp --\n"
     "  analyzer --rules=501,517 main.cpp -- -std=c++20\n"
     "  analyzer -p build src/foo.cpp          (use compile_commands.json)\n"
+    "  analyzer --format=json main.cpp --     (machine-readable output)\n"
     "\nExit codes: 0 = no issues, 1 = issues found, 2 = usage/compilation error\n");
 
+// ───────────────────────────── AST visitor ─────────────────────────────
+// Фільтрація за --rules відбувається в DiagnosticReporter, але щоб не робити
+// зайвої роботи, вимкнені правила взагалі не запускаємо.
 #define RUN_RULE(id, call)                                         \
     if (DiagnosticReporter::instance().isRuleEnabled(id))          \
     {                                                              \
@@ -76,6 +92,7 @@ bool ASTVisitor::VisitIfStmt(clang::IfStmt *stmt)
     return true;
 }
 
+// ───────────────────────────── helpers ─────────────────────────────
 static bool parseRules(const std::string &text, std::set<int> &out)
 {
     SmallVector<StringRef, 16> parts;
@@ -84,7 +101,7 @@ static bool parseRules(const std::string &text, std::set<int> &out)
     for (StringRef part : parts)
     {
         part = part.trim();
-        part.consume_front("V");
+        part.consume_front("V"); // дозволяємо і "V501"
         int id = 0;
         if (part.getAsInteger(10, id) || !findRule(id))
         {
@@ -103,6 +120,7 @@ static void printRules()
         std::cout << "  " << r.id << "  " << r.title << "\n";
 }
 
+// ───────────────────────────── main ─────────────────────────────
 int main(int argc, const char **argv)
 {
     auto expectedParser = CommonOptionsParser::create(argc, argv, AnalyzerCategory, cl::ZeroOrMore);
@@ -128,9 +146,12 @@ int main(int argc, const char **argv)
 
     auto &reporter = DiagnosticReporter::instance();
 
-    bool color = !NoColor && std::getenv("NO_COLOR") == nullptr &&
+    bool json = Format == OutputFormat::Json;
+    bool color = !json && !NoColor && std::getenv("NO_COLOR") == nullptr &&
                  llvm::sys::Process::StandardOutIsDisplayed();
     reporter.setColorEnabled(color);
+    reporter.setFormat(Format);
+    reporter.setIncludeHeaders(IncludeHeaders);
 
     if (!RulesOpt.empty())
     {
@@ -142,11 +163,15 @@ int main(int argc, const char **argv)
 
     ClangTool tool(optionsParser.getCompilations(), optionsParser.getSourcePathList());
 
+    // Щоб знаходились стандартні заголовки (stddef.h тощо) незалежно від того,
+    // де лежить бінарник аналізатора.
 #ifdef ANALYZER_CLANG_RESOURCE_DIR
     tool.appendArgumentsAdjuster(getInsertArgumentAdjuster(
         "-resource-dir=" ANALYZER_CLANG_RESOURCE_DIR, ArgumentInsertPosition::END));
 #endif
 
+    // Власні попередження Clang дублюють наші (напр. -Wparentheses), тому за
+    // замовчуванням ховаємо їх. Помилки компіляції все одно показуються.
     if (!CompilerWarnings)
         tool.appendArgumentsAdjuster(getInsertArgumentAdjuster("-w", ArgumentInsertPosition::END));
 
@@ -156,7 +181,9 @@ int main(int argc, const char **argv)
 
     int rc = tool.run(newFrontendActionFactory<AnalyzerFrontendAction>().get());
 
-    if (!NoSummary)
+    if (json)
+        reporter.printJson();
+    else if (!NoSummary)
         reporter.printSummary();
 
     if (rc != 0)

@@ -2,6 +2,9 @@
 
 #include <clang/Basic/SourceManager.h>
 #include <clang/Lex/Lexer.h>
+#include <llvm/Support/FormatVariadic.h>
+#include <llvm/Support/JSON.h>
+#include <llvm/Support/raw_ostream.h>
 
 #include <algorithm>
 #include <iostream>
@@ -11,13 +14,14 @@ namespace
 {
 constexpr const char *kReset = "\033[0m";
 constexpr const char *kBold = "\033[1m";
-constexpr const char *kWarn = "\033[1;35m";
-constexpr const char *kHighlight = "\033[1;4;31m";
-constexpr const char *kCaret = "\033[1;32m";
+constexpr const char *kWarn = "\033[1;35m";      // жирний пурпуровий – "warning:"
+constexpr const char *kHighlight = "\033[1;4;31m"; // жирний підкреслений червоний – фрагмент коду
+constexpr const char *kCaret = "\033[1;32m";     // жирний зелений – ^~~~
 constexpr const char *kDim = "\033[2m";
 constexpr const char *kOk = "\033[1;32m";
 constexpr unsigned kTabWidth = 4;
 
+// Обчислює екранну колонку для кожного байта рядка (таби → пробіли, UTF-8 → 1 символ).
 std::vector<unsigned> displayColumns(const std::string &line)
 {
     std::vector<unsigned> cols(line.size() + 1, 0);
@@ -28,13 +32,13 @@ std::vector<unsigned> displayColumns(const std::string &line)
         unsigned char ch = static_cast<unsigned char>(line[i]);
         if (ch == '\t')
             col += kTabWidth - (col % kTabWidth);
-        else if ((ch & 0xC0) != 0x80)
+        else if ((ch & 0xC0) != 0x80) // не продовжувальний байт UTF-8
             ++col;
     }
     cols[line.size()] = col;
     return cols;
 }
-}
+} // namespace
 
 const std::vector<RuleInfo> &allRules()
 {
@@ -89,6 +93,7 @@ void DiagnosticReporter::report(int ruleId,
     const clang::SourceManager &sm = context.getSourceManager();
     const clang::LangOptions &lo = context.getLangOpts();
 
+    // Макроси → місце їх розгортання у файлі.
     clang::SourceLocation caret = sm.getFileLoc(caretLoc);
     if (caret.isInvalid() || sm.isInSystemHeader(caret))
         return;
@@ -97,11 +102,15 @@ void DiagnosticReporter::report(int ruleId,
     unsigned caretOff = 0;
     std::tie(fid, caretOff) = sm.getDecomposedLoc(caret);
 
+    if (!includeHeaders_ && fid != sm.getMainFileID())
+        return;
+
     bool invalid = false;
     llvm::StringRef buf = sm.getBufferData(fid, &invalid);
     if (invalid || caretOff > buf.size())
         return;
 
+    // Межі рядка, у якому стоїть '^'.
     unsigned lineStart = caretOff;
     while (lineStart > 0 && buf[lineStart - 1] != '\n' && buf[lineStart - 1] != '\r')
         --lineStart;
@@ -109,6 +118,7 @@ void DiagnosticReporter::report(int ruleId,
     while (lineEnd < buf.size() && buf[lineEnd] != '\n' && buf[lineEnd] != '\r')
         ++lineEnd;
 
+    // Перше непробільне значення – щоб не підкреслювати відступ.
     unsigned firstNonSpace = lineStart;
     while (firstNonSpace < lineEnd && (buf[firstNonSpace] == ' ' || buf[firstNonSpace] == '\t'))
         ++firstNonSpace;
@@ -144,6 +154,21 @@ void DiagnosticReporter::report(int ruleId,
         }
     }
 
+    // Повний (багаторядковий) діапазон – для редакторів.
+    unsigned fullBegin = caretOff;
+    unsigned fullEnd = std::min<unsigned>(caretOff + caretLen, buf.size());
+    if (range.isValid())
+    {
+        clang::SourceLocation b = sm.getFileLoc(range.getBegin());
+        clang::SourceLocation e = sm.getFileLoc(range.getEnd());
+        if (b.isValid() && sm.getFileID(b) == fid)
+            fullBegin = std::min(fullBegin, sm.getFileOffset(b));
+        if (e.isValid() && sm.getFileID(e) == fid)
+            fullEnd = std::max(fullEnd, std::min<unsigned>(
+                sm.getFileOffset(e) + clang::Lexer::MeasureTokenLength(e, sm, lo), buf.size()));
+    }
+
+    // Якщо діапазон переходить на наступні рядки – обрізаємо кінцеві пробіли.
     while (re > rb + 1 && (buf[re - 1] == ' ' || buf[re - 1] == '\t'))
         --re;
 
@@ -157,16 +182,22 @@ void DiagnosticReporter::report(int ruleId,
     d.rangeEnd = re - lineStart;
     d.caret = caretOff - lineStart;
     d.message = message;
+    d.startLine = sm.getLineNumber(fid, fullBegin);
+    d.startColumn = sm.getColumnNumber(fid, fullBegin);
+    d.endLine = sm.getLineNumber(fid, fullEnd);
+    d.endColumn = sm.getColumnNumber(fid, fullEnd);
 
     pending_.push_back(std::move(d));
 }
 
 void DiagnosticReporter::print(const Diagnostic &d) const
 {
+    // 1) Заголовок у стилі clang
     std::cout << paint(kBold, d.file + ":" + std::to_string(d.line) + ":" + std::to_string(d.column) + ":")
               << " " << paint(kWarn, "warning:")
               << " " << paint(kBold, d.message + " [" + std::to_string(d.rule) + "]") << "\n";
 
+    // 2) Рядок коду з підсвіченим фрагментом
     std::vector<unsigned> cols = displayColumns(d.lineText);
 
     std::string lineNo = std::to_string(d.line);
@@ -177,6 +208,7 @@ void DiagnosticReporter::print(const Diagnostic &d) const
     unsigned he = cols[std::min<std::size_t>(d.rangeEnd, d.lineText.size())];
     unsigned hc = cols[std::min<std::size_t>(d.caret, d.lineText.size())];
 
+    // Ділимо рядок на 3 частини за байтовими зміщеннями (таби → пробіли).
     std::string before, middle, after;
     for (std::size_t i = 0; i < d.lineText.size(); ++i)
     {
@@ -190,6 +222,7 @@ void DiagnosticReporter::print(const Diagnostic &d) const
     std::cout << paint(kDim, " " + lineNoPadded + " | ")
               << before << paint(kHighlight, middle) << after << "\n";
 
+    // 3) Рядок з ^~~~
     std::string marker;
     for (unsigned c = hb; c < std::max(he, hc + 1); ++c)
         marker.push_back(c == hc ? '^' : '~');
@@ -212,8 +245,15 @@ void DiagnosticReporter::flush()
 
     for (const auto &d : pending_)
     {
-        print(d);
-        std::cout << "\n";
+        if (format_ == OutputFormat::Json)
+        {
+            printed_.push_back(d);
+        }
+        else
+        {
+            print(d);
+            std::cout << "\n";
+        }
         ++perRule_[d.rule];
         files_.insert(d.file);
         ++total_;
@@ -254,4 +294,29 @@ void DiagnosticReporter::printSummary() const
                                       (files_.size() == 1 ? " file" : " files"))
                   << "\n";
     }
+}
+
+void DiagnosticReporter::printJson() const
+{
+    llvm::json::Array arr;
+    for (const auto &d : printed_)
+    {
+        const RuleInfo *info = findRule(d.rule);
+        arr.push_back(llvm::json::Object{
+            {"rule", d.rule},
+            {"title", info ? info->title : ""},
+            {"severity", "warning"},
+            {"message", d.message},
+            {"file", d.file},
+            {"line", d.line},
+            {"column", d.column},
+            {"range", llvm::json::Object{
+                          {"start", llvm::json::Object{{"line", d.startLine}, {"column", d.startColumn}}},
+                          {"end", llvm::json::Object{{"line", d.endLine}, {"column", d.endColumn}}},
+                      }},
+        });
+    }
+    std::cout.flush();
+    llvm::outs() << llvm::formatv("{0:2}", llvm::json::Value(std::move(arr))) << "\n";
+    llvm::outs().flush();
 }
