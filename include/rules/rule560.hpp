@@ -10,5 +10,5 @@ public:
     static void check(clang::IfStmt *stmt, clang::ASTContext *context);
 
 private:
-    static bool containsBoolLiteral(const clang::Expr *expr);
+    static const clang::Expr *findBoolLiteral(const clang::Expr *expr);
 };

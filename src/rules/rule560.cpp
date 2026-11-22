@@ -1,30 +1,28 @@
 #include "rules/rule560.hpp"
+#include "diagnostics.hpp"
 #include <clang/AST/ExprCXX.h>
-#include <clang/Basic/SourceManager.h>
-#include <iostream>
 
-bool rule560::containsBoolLiteral(const clang::Expr *expr)
+const clang::Expr *rule560::findBoolLiteral(const clang::Expr *expr)
 {
     if (!expr)
-        return false;
+        return nullptr;
 
     const clang::Expr *cleanExpr = expr->IgnoreParenImpCasts();
 
     if (llvm::isa<clang::CXXBoolLiteralExpr>(cleanExpr))
-    {
-        return true;
-    }
+        return cleanExpr;
 
     if (const auto *binOp = llvm::dyn_cast<clang::BinaryOperator>(cleanExpr))
     {
         if (binOp->isLogicalOp())
         {
-            return containsBoolLiteral(binOp->getLHS()) ||
-                   containsBoolLiteral(binOp->getRHS());
+            if (const clang::Expr *lit = findBoolLiteral(binOp->getLHS()))
+                return lit;
+            return findBoolLiteral(binOp->getRHS());
         }
     }
 
-    return false;
+    return nullptr;
 }
 
 void rule560::check(clang::IfStmt *stmt, clang::ASTContext *context)
@@ -32,23 +30,19 @@ void rule560::check(clang::IfStmt *stmt, clang::ASTContext *context)
     if (!stmt || !context)
         return;
 
-    clang::SourceManager &sm = context->getSourceManager();
-    clang::SourceLocation loc = stmt->getIfLoc();
-
-    if (sm.isInSystemHeader(loc))
-    {
-        return;
-    }
-
     const clang::Expr *cond = stmt->getCond();
     if (!cond)
         return;
 
     const auto *binOp = llvm::dyn_cast<clang::BinaryOperator>(cond->IgnoreParenImpCasts());
-    if (binOp && binOp->isLogicalOp() && containsBoolLiteral(binOp))
+    if (!binOp || !binOp->isLogicalOp())
+        return;
+
+    if (const clang::Expr *lit = findBoolLiteral(binOp))
     {
-        unsigned lineNo = sm.getSpellingLineNumber(loc);
-        std::cout << "\033[1;31m[WARNING 560]\033[0m A part of conditional expression is always true/false "
-                  << "at line " << lineNo << std::endl;
+        DiagnosticReporter::instance().report(
+            560, lit->getBeginLoc(), binOp->getSourceRange(),
+            "a part of conditional expression is always true/false",
+            *context);
     }
 }

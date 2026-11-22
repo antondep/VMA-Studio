@@ -1,7 +1,6 @@
 #include "rules/rule501.hpp"
-#include <clang/Basic/SourceManager.h>
+#include "diagnostics.hpp"
 #include <llvm/ADT/FoldingSet.h>
-#include <iostream>
 
 bool rule501::areEquivalentSubExprs(const clang::Expr *lhs,
                                     const clang::Expr *rhs,
@@ -25,24 +24,16 @@ void rule501::check(clang::BinaryOperator *op, clang::ASTContext *context)
     if (!op || !context)
         return;
 
-    clang::SourceManager &sm = context->getSourceManager();
-    clang::SourceLocation loc = op->getOperatorLoc();
-
-    if (sm.isInSystemHeader(loc))
-    {
-        return;
-    }
-
     if (op->isLogicalOp() || op->isComparisonOp() ||
         op->getOpcode() == clang::BO_Sub || op->getOpcode() == clang::BO_Div)
     {
-
         if (areEquivalentSubExprs(op->getLHS(), op->getRHS(), context))
         {
-            unsigned lineNo = sm.getSpellingLineNumber(loc);
-            std::cout << "\033[1;31m[WARNING 501]\033[0m Identical sub-expressions to the left "
-                      << "and right of '" << op->getOpcodeStr().str() << "' "
-                      << "at line " << lineNo << std::endl;
+            DiagnosticReporter::instance().report(
+                501, op->getOperatorLoc(), op->getSourceRange(),
+                "identical sub-expressions to the left and right of '" +
+                    op->getOpcodeStr().str() + "'",
+                *context);
         }
     }
 }

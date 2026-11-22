@@ -1,19 +1,10 @@
 #include "rules/rule593.hpp"
-#include <clang/Basic/SourceManager.h>
-#include <iostream>
+#include "diagnostics.hpp"
 
 void rule593::check(clang::IfStmt *stmt, clang::ASTContext *context)
 {
     if (!stmt || !context)
         return;
-
-    clang::SourceManager &sm = context->getSourceManager();
-    clang::SourceLocation loc = stmt->getIfLoc();
-
-    if (sm.isInSystemHeader(loc))
-    {
-        return;
-    }
 
     const clang::Expr *cond = stmt->getCond();
     if (!cond)
@@ -25,9 +16,10 @@ void rule593::check(clang::IfStmt *stmt, clang::ASTContext *context)
     {
         if (binOp->getOpcode() == clang::BO_Assign)
         {
-            unsigned lineNo = sm.getSpellingLineNumber(binOp->getOperatorLoc());
-            std::cout << "\033[1;31m[WARNING 593]\033[0m Unparenthesized assignment in conditional expression "
-                      << "at line " << lineNo << std::endl;
+            DiagnosticReporter::instance().report(
+                593, binOp->getOperatorLoc(), binOp->getSourceRange(),
+                "unparenthesized assignment in conditional expression (did you mean '=='?)",
+                *context);
         }
     }
 }

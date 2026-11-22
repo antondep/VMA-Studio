@@ -13,21 +13,38 @@ message(STATUS "Using LLVMConfig.cmake in: ${LLVM_DIR}")
 include_directories(${LLVM_INCLUDE_DIRS} ${CLANG_INCLUDE_DIRS} include)
 add_definitions(${LLVM_DEFINITIONS})
 
-add_executable(analyzer 
+if(NOT LLVM_ENABLE_RTTI)
+    if(MSVC)
+        add_compile_options(/GR-)
+    else()
+        add_compile_options(-fno-rtti)
+    endif()
+endif()
+
+add_executable(analyzer
     src/parser.cpp
+    src/diagnostics.cpp
     src/rules/rule501.cpp
-    src/rules/rule570.cpp
     src/rules/rule502.cpp
-    src/rules/rule606.cpp
     src/rules/rule517.cpp
     src/rules/rule523.cpp
     src/rules/rule560.cpp
+    src/rules/rule570.cpp
     src/rules/rule593.cpp
+    src/rules/rule606.cpp
 )
+
+set(ANALYZER_CLANG_RESOURCE_DIR "${LLVM_LIBRARY_DIR}/clang/${LLVM_VERSION_MAJOR}")
+if(EXISTS "${ANALYZER_CLANG_RESOURCE_DIR}")
+    target_compile_definitions(analyzer PRIVATE
+        ANALYZER_CLANG_RESOURCE_DIR="${ANALYZER_CLANG_RESOURCE_DIR}")
+    message(STATUS "Clang resource dir: ${ANALYZER_CLANG_RESOURCE_DIR}")
+endif()
 
 target_link_libraries(analyzer PRIVATE
     clangTooling
     clangFrontend
     clangAST
+    clangLex
     clangBasic
 )

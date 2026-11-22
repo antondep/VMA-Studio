@@ -1,7 +1,6 @@
 #include "rules/rule570.hpp"
-#include <clang/Basic/SourceManager.h>
+#include "diagnostics.hpp"
 #include <llvm/ADT/FoldingSet.h>
-#include <iostream>
 
 bool rule570::areEquivalentSubExprs(const clang::Expr *lhs,
                                     const clang::Expr *rhs,
@@ -25,21 +24,12 @@ void rule570::check(clang::BinaryOperator *op, clang::ASTContext *context)
     if (!op || !context)
         return;
 
-    clang::SourceManager &sm = context->getSourceManager();
-    clang::SourceLocation loc = op->getOperatorLoc();
-
-    if (sm.isInSystemHeader(loc))
+    if (op->getOpcode() == clang::BO_Assign &&
+        areEquivalentSubExprs(op->getLHS(), op->getRHS(), context))
     {
-        return;
-    }
-
-    if (op->getOpcode() == clang::BO_Assign)
-    {
-        if (areEquivalentSubExprs(op->getLHS(), op->getRHS(), context))
-        {
-            unsigned lineNo = sm.getSpellingLineNumber(loc);
-            std::cout << "\033[1;31m[WARNING 570]\033[0m Variable or field is assigned to itself "
-                      << "at line " << lineNo << std::endl;
-        }
+        DiagnosticReporter::instance().report(
+            570, op->getOperatorLoc(), op->getSourceRange(),
+            "variable or field is assigned to itself",
+            *context);
     }
 }

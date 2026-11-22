@@ -1,7 +1,7 @@
 #include "rules/rule523.hpp"
+#include "diagnostics.hpp"
 #include <clang/Basic/SourceManager.h>
 #include <llvm/ADT/FoldingSet.h>
-#include <iostream>
 
 bool rule523::areEquivalentStmts(const clang::Stmt *lhs,
                                  const clang::Stmt *rhs,
@@ -11,20 +11,12 @@ bool rule523::areEquivalentStmts(const clang::Stmt *lhs,
         return false;
 
     if (const auto *compoundL = llvm::dyn_cast<clang::CompoundStmt>(lhs))
-    {
         if (compoundL->size() == 1)
-        {
             lhs = compoundL->body_front();
-        }
-    }
 
     if (const auto *compoundR = llvm::dyn_cast<clang::CompoundStmt>(rhs))
-    {
         if (compoundR->size() == 1)
-        {
             rhs = compoundR->body_front();
-        }
-    }
 
     llvm::FoldingSetNodeID idLHS, idRHS;
     lhs->Profile(idLHS, *context, true);
@@ -38,31 +30,20 @@ void rule523::check(clang::IfStmt *stmt, clang::ASTContext *context)
     if (!stmt || !context)
         return;
 
-    clang::SourceManager &sm = context->getSourceManager();
-    clang::SourceLocation loc = stmt->getIfLoc();
-
-    if (sm.isInSystemHeader(loc))
-    {
-        return;
-    }
-
     const clang::Stmt *thenBranch = stmt->getThen();
     const clang::Stmt *elseBranch = stmt->getElse();
 
-    if (!thenBranch || !elseBranch)
-    {
+    if (!thenBranch || !elseBranch || llvm::isa<clang::IfStmt>(elseBranch))
         return;
-    }
-
-    if (llvm::isa<clang::IfStmt>(elseBranch))
-    {
-        return;
-    }
 
     if (areEquivalentStmts(thenBranch, elseBranch, context))
     {
-        unsigned lineNo = sm.getSpellingLineNumber(loc);
-        std::cout << "\033[1;31m[WARNING 523]\033[0m The 'then' statement is equivalent to the 'else' statement "
-                  << "at line " << lineNo << std::endl;
+        clang::SourceRange header(stmt->getIfLoc(), stmt->getRParenLoc());
+        unsigned elseLine = context->getSourceManager().getSpellingLineNumber(stmt->getElseLoc());
+        DiagnosticReporter::instance().report(
+            523, stmt->getIfLoc(), header,
+            "the 'then' statement is equivalent to the 'else' statement (else at line " +
+                std::to_string(elseLine) + ")",
+            *context);
     }
 }
