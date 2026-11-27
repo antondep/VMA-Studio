@@ -21,6 +21,12 @@ void test_buggy_code(int a, int b, int x)
     }
     if (a && true){}
     if (a = 3){}
+
+    int j = 0;
+    for (int i = 0; i < 10; ++j){}
+    for (int i = 0; i > 10; ++i){}
+    for (int i = 10; i < 5; ++i){}
+    for (unsigned int i = 10; i >= 0; --i){}
 }
 
 int main()

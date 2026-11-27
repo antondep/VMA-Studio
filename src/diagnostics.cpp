@@ -12,33 +12,32 @@
 
 namespace
 {
-constexpr const char *kReset = "\033[0m";
-constexpr const char *kBold = "\033[1m";
-constexpr const char *kWarn = "\033[1;35m";      // жирний пурпуровий – "warning:"
-constexpr const char *kHighlight = "\033[1;4;31m"; // жирний підкреслений червоний – фрагмент коду
-constexpr const char *kCaret = "\033[1;32m";     // жирний зелений – ^~~~
-constexpr const char *kDim = "\033[2m";
-constexpr const char *kOk = "\033[1;32m";
-constexpr unsigned kTabWidth = 4;
+    constexpr const char *kReset = "\033[0m";
+    constexpr const char *kBold = "\033[1m";
+    constexpr const char *kWarn = "\033[1;35m";
+    constexpr const char *kHighlight = "\033[1;4;31m";
+    constexpr const char *kCaret = "\033[1;32m";
+    constexpr const char *kDim = "\033[2m";
+    constexpr const char *kOk = "\033[1;32m";
+    constexpr unsigned kTabWidth = 4;
 
-// Обчислює екранну колонку для кожного байта рядка (таби → пробіли, UTF-8 → 1 символ).
-std::vector<unsigned> displayColumns(const std::string &line)
-{
-    std::vector<unsigned> cols(line.size() + 1, 0);
-    unsigned col = 0;
-    for (std::size_t i = 0; i < line.size(); ++i)
+    std::vector<unsigned> displayColumns(const std::string &line)
     {
-        cols[i] = col;
-        unsigned char ch = static_cast<unsigned char>(line[i]);
-        if (ch == '\t')
-            col += kTabWidth - (col % kTabWidth);
-        else if ((ch & 0xC0) != 0x80) // не продовжувальний байт UTF-8
-            ++col;
+        std::vector<unsigned> cols(line.size() + 1, 0);
+        unsigned col = 0;
+        for (std::size_t i = 0; i < line.size(); ++i)
+        {
+            cols[i] = col;
+            unsigned char ch = static_cast<unsigned char>(line[i]);
+            if (ch == '\t')
+                col += kTabWidth - (col % kTabWidth);
+            else if ((ch & 0xC0) != 0x80)
+                ++col;
+        }
+        cols[line.size()] = col;
+        return cols;
     }
-    cols[line.size()] = col;
-    return cols;
 }
-} // namespace
 
 const std::vector<RuleInfo> &allRules()
 {
@@ -47,10 +46,14 @@ const std::vector<RuleInfo> &allRules()
         {502, "Suspicious precedence of bitwise and comparison operators"},
         {517, "Identical conditions in 'if' / 'else if' chain"},
         {523, "'then' branch is equivalent to 'else' branch"},
+        {533, "Loop condition checks one variable while increment another"},
+        {534, "Incorrect termination condition direction in loop"},
         {560, "Part of conditional expression is always true/false"},
         {570, "Variable is assigned to itself"},
         {593, "Assignment used as a condition"},
         {606, "Expression is always true/false"},
+        {621, "Useless comparison of unsigned variable with zero in loop"},
+        {654, "Loop condition is always false on the first iteration"},
     };
     return rules;
 }
@@ -93,7 +96,6 @@ void DiagnosticReporter::report(int ruleId,
     const clang::SourceManager &sm = context.getSourceManager();
     const clang::LangOptions &lo = context.getLangOpts();
 
-    // Макроси → місце їх розгортання у файлі.
     clang::SourceLocation caret = sm.getFileLoc(caretLoc);
     if (caret.isInvalid() || sm.isInSystemHeader(caret))
         return;
@@ -110,7 +112,6 @@ void DiagnosticReporter::report(int ruleId,
     if (invalid || caretOff > buf.size())
         return;
 
-    // Межі рядка, у якому стоїть '^'.
     unsigned lineStart = caretOff;
     while (lineStart > 0 && buf[lineStart - 1] != '\n' && buf[lineStart - 1] != '\r')
         --lineStart;
@@ -118,7 +119,6 @@ void DiagnosticReporter::report(int ruleId,
     while (lineEnd < buf.size() && buf[lineEnd] != '\n' && buf[lineEnd] != '\r')
         ++lineEnd;
 
-    // Перше непробільне значення – щоб не підкреслювати відступ.
     unsigned firstNonSpace = lineStart;
     while (firstNonSpace < lineEnd && (buf[firstNonSpace] == ' ' || buf[firstNonSpace] == '\t'))
         ++firstNonSpace;
@@ -154,7 +154,6 @@ void DiagnosticReporter::report(int ruleId,
         }
     }
 
-    // Повний (багаторядковий) діапазон – для редакторів.
     unsigned fullBegin = caretOff;
     unsigned fullEnd = std::min<unsigned>(caretOff + caretLen, buf.size());
     if (range.isValid())
@@ -165,10 +164,9 @@ void DiagnosticReporter::report(int ruleId,
             fullBegin = std::min(fullBegin, sm.getFileOffset(b));
         if (e.isValid() && sm.getFileID(e) == fid)
             fullEnd = std::max(fullEnd, std::min<unsigned>(
-                sm.getFileOffset(e) + clang::Lexer::MeasureTokenLength(e, sm, lo), buf.size()));
+                                            sm.getFileOffset(e) + clang::Lexer::MeasureTokenLength(e, sm, lo), buf.size()));
     }
 
-    // Якщо діапазон переходить на наступні рядки – обрізаємо кінцеві пробіли.
     while (re > rb + 1 && (buf[re - 1] == ' ' || buf[re - 1] == '\t'))
         --re;
 
@@ -192,12 +190,10 @@ void DiagnosticReporter::report(int ruleId,
 
 void DiagnosticReporter::print(const Diagnostic &d) const
 {
-    // 1) Заголовок у стилі clang
     std::cout << paint(kBold, d.file + ":" + std::to_string(d.line) + ":" + std::to_string(d.column) + ":")
               << " " << paint(kWarn, "warning:")
               << " " << paint(kBold, d.message + " [" + std::to_string(d.rule) + "]") << "\n";
 
-    // 2) Рядок коду з підсвіченим фрагментом
     std::vector<unsigned> cols = displayColumns(d.lineText);
 
     std::string lineNo = std::to_string(d.line);
@@ -208,7 +204,6 @@ void DiagnosticReporter::print(const Diagnostic &d) const
     unsigned he = cols[std::min<std::size_t>(d.rangeEnd, d.lineText.size())];
     unsigned hc = cols[std::min<std::size_t>(d.caret, d.lineText.size())];
 
-    // Ділимо рядок на 3 частини за байтовими зміщеннями (таби → пробіли).
     std::string before, middle, after;
     for (std::size_t i = 0; i < d.lineText.size(); ++i)
     {
@@ -222,7 +217,6 @@ void DiagnosticReporter::print(const Diagnostic &d) const
     std::cout << paint(kDim, " " + lineNoPadded + " | ")
               << before << paint(kHighlight, middle) << after << "\n";
 
-    // 3) Рядок з ^~~~
     std::string marker;
     for (unsigned c = hb; c < std::max(he, hc + 1); ++c)
         marker.push_back(c == hc ? '^' : '~');
@@ -233,11 +227,11 @@ void DiagnosticReporter::print(const Diagnostic &d) const
 
 void DiagnosticReporter::flush()
 {
-    std::sort(pending_.begin(), pending_.end(), [](const Diagnostic &a, const Diagnostic &b) {
-        return std::tie(a.file, a.line, a.column, a.rule) < std::tie(b.file, b.line, b.column, b.rule);
-    });
+    std::sort(pending_.begin(), pending_.end(), [](const Diagnostic &a, const Diagnostic &b)
+              { return std::tie(a.file, a.line, a.column, a.rule) < std::tie(b.file, b.line, b.column, b.rule); });
     pending_.erase(std::unique(pending_.begin(), pending_.end(),
-                               [](const Diagnostic &a, const Diagnostic &b) {
+                               [](const Diagnostic &a, const Diagnostic &b)
+                               {
                                    return a.file == b.file && a.line == b.line &&
                                           a.column == b.column && a.rule == b.rule;
                                }),

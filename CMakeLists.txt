@@ -28,10 +28,14 @@ add_executable(analyzer
     src/rules/rule502.cpp
     src/rules/rule517.cpp
     src/rules/rule523.cpp
+    src/rules/rule533.cpp
+    src/rules/rule534.cpp
     src/rules/rule560.cpp
     src/rules/rule570.cpp
     src/rules/rule593.cpp
     src/rules/rule606.cpp
+    src/rules/rule621.cpp
+    src/rules/rule654.cpp
 )
 
 set(ANALYZER_CLANG_RESOURCE_DIR "${LLVM_LIBRARY_DIR}/clang/${LLVM_VERSION_MAJOR}")

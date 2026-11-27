@@ -4,10 +4,14 @@
 #include "rules/rule502.hpp"
 #include "rules/rule517.hpp"
 #include "rules/rule523.hpp"
+#include "rules/rule533.hpp"
+#include "rules/rule534.hpp"
 #include "rules/rule560.hpp"
 #include "rules/rule570.hpp"
 #include "rules/rule593.hpp"
 #include "rules/rule606.hpp"
+#include "rules/rule621.hpp"
+#include "rules/rule654.hpp"
 
 #include <clang/Tooling/ArgumentsAdjusters.h>
 #include <clang/Tooling/CommonOptionsParser.h>
@@ -21,7 +25,6 @@
 using namespace clang::tooling;
 using namespace llvm;
 
-// ───────────────────────────── CLI options ─────────────────────────────
 static cl::OptionCategory AnalyzerCategory("Custom Static Analyzer Options");
 
 static cl::opt<std::string> RulesOpt(
@@ -65,13 +68,10 @@ static cl::extrahelp MoreHelp(
     "  analyzer --format=json main.cpp --     (machine-readable output)\n"
     "\nExit codes: 0 = no issues, 1 = issues found, 2 = usage/compilation error\n");
 
-// ───────────────────────────── AST visitor ─────────────────────────────
-// Фільтрація за --rules відбувається в DiagnosticReporter, але щоб не робити
-// зайвої роботи, вимкнені правила взагалі не запускаємо.
-#define RUN_RULE(id, call)                                         \
-    if (DiagnosticReporter::instance().isRuleEnabled(id))          \
-    {                                                              \
-        call;                                                      \
+#define RUN_RULE(id, call)                                \
+    if (DiagnosticReporter::instance().isRuleEnabled(id)) \
+    {                                                     \
+        call;                                             \
     }
 
 bool ASTVisitor::VisitBinaryOperator(clang::BinaryOperator *op)
@@ -92,16 +92,24 @@ bool ASTVisitor::VisitIfStmt(clang::IfStmt *stmt)
     return true;
 }
 
-// ───────────────────────────── helpers ─────────────────────────────
+bool ASTVisitor::VisitForStmt(clang::ForStmt *stmt)
+{
+    RUN_RULE(533, rule533::check(stmt, context_));
+    RUN_RULE(534, rule534::check(stmt, context_));
+    RUN_RULE(654, rule654::check(stmt, context_));
+    RUN_RULE(621, rule621::check(stmt, context_));
+    return true;
+}
+
 static bool parseRules(const std::string &text, std::set<int> &out)
 {
     SmallVector<StringRef, 16> parts;
-    StringRef(text).split(parts, ',', -1, /*KeepEmpty=*/false);
+    StringRef(text).split(parts, ',', -1,false);
 
     for (StringRef part : parts)
     {
         part = part.trim();
-        part.consume_front("V"); // дозволяємо і "V501"
+        part.consume_front("V");
         int id = 0;
         if (part.getAsInteger(10, id) || !findRule(id))
         {
@@ -120,7 +128,6 @@ static void printRules()
         std::cout << "  " << r.id << "  " << r.title << "\n";
 }
 
-// ───────────────────────────── main ─────────────────────────────
 int main(int argc, const char **argv)
 {
     auto expectedParser = CommonOptionsParser::create(argc, argv, AnalyzerCategory, cl::ZeroOrMore);
@@ -163,15 +170,11 @@ int main(int argc, const char **argv)
 
     ClangTool tool(optionsParser.getCompilations(), optionsParser.getSourcePathList());
 
-    // Щоб знаходились стандартні заголовки (stddef.h тощо) незалежно від того,
-    // де лежить бінарник аналізатора.
 #ifdef ANALYZER_CLANG_RESOURCE_DIR
     tool.appendArgumentsAdjuster(getInsertArgumentAdjuster(
         "-resource-dir=" ANALYZER_CLANG_RESOURCE_DIR, ArgumentInsertPosition::END));
 #endif
 
-    // Власні попередження Clang дублюють наші (напр. -Wparentheses), тому за
-    // замовчуванням ховаємо їх. Помилки компіляції все одно показуються.
     if (!CompilerWarnings)
         tool.appendArgumentsAdjuster(getInsertArgumentAdjuster("-w", ArgumentInsertPosition::END));
 
@@ -180,6 +183,8 @@ int main(int argc, const char **argv)
             getInsertArgumentAdjuster("-fno-color-diagnostics", ArgumentInsertPosition::END));
 
     int rc = tool.run(newFrontendActionFactory<AnalyzerFrontendAction>().get());
+
+    reporter.flush();
 
     if (json)
         reporter.printJson();
