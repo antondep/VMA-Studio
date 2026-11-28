@@ -11,7 +11,7 @@
 
 struct RuleInfo
 {
-    int id;
+    unsigned int id;
     const char *title;
 };
 

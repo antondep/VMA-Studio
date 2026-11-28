@@ -78,12 +78,12 @@ VMA-Studio/
 
 ## How to run the VMA analyzer
 
-Tested on Ubuntu 24.04.
+Tested on Ubuntu 24.04 and 22.04.
 
 ### 1. Install dependencies
 
 ```bash
-sudo apt install -y git build-essential cmake clang-18 llvm-18-dev libclang-18-dev libzstd-dev
+sudo apt install -y git build-essential cmake clang llvm-dev libclang-dev
 ```
 
 ### 2. Clone and build

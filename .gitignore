@@ -1,3 +1,4 @@
 /build
 *.vsix
 node_modules/
+.idea

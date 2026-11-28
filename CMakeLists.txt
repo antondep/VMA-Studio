@@ -1,11 +1,11 @@
 cmake_minimum_required(VERSION 3.20)
-project(StaticAnalyzer LANGUAGES CXX)
+project(StaticAnalyzer)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-find_package(LLVM REQUIRED CONFIG)
-find_package(Clang REQUIRED CONFIG)
+find_package(LLVM REQUIRED)
+find_package(Clang REQUIRED)
 
 message(STATUS "Found LLVM ${LLVM_PACKAGE_VERSION}")
 message(STATUS "Using LLVMConfig.cmake in: ${LLVM_DIR}")
