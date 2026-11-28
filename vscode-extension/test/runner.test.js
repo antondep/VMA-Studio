@@ -1,5 +1,5 @@
 'use strict';
-// Запуск: ANALYZER=/path/to/analyzer SAMPLE=/path/to/main.cpp node test/runner.test.js
+
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
@@ -10,7 +10,6 @@ const exe = process.env.ANALYZER;
 const sample = process.env.SAMPLE;
 
 (async () => {
-  // byteColumnToCharIndex: кирилиця = 2 байти на символ
   assert.strictEqual(r.byteColumnToCharIndex('int x = 1;', 5), 4);
   assert.strictEqual(r.byteColumnToCharIndex('/*ії*/ a = a;', 10), 7);
   assert.strictEqual(r.expandVars('${workspaceFolder}/build/analyzer', { workspaceFolder: '/w' }), '/w/build/analyzer');

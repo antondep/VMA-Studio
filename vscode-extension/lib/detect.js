@@ -1,6 +1,4 @@
 'use strict';
-// Автоматичне визначення налаштувань компіляції для будь-якого проєкту.
-// Без залежності від API VS Code – тестується звичайним node.
 
 const fs = require('fs');
 const path = require('path');
@@ -12,7 +10,6 @@ const MAX_LEVELS = 12;
 const isFile = (p) => { try { return fs.statSync(p).isFile(); } catch { return false; } };
 const isDir = (p) => { try { return fs.statSync(p).isDirectory(); } catch { return false; } };
 
-/** Папки від fileDir вгору до rootDir (включно). Якщо файл поза rootDir – до MAX_LEVELS рівнів. */
 function ancestors(fileDir, rootDir) {
   const out = [];
   let dir = path.resolve(fileDir);
@@ -27,7 +24,6 @@ function ancestors(fileDir, rootDir) {
   return out;
 }
 
-/** Типові місця, де CMake/Meson/IDE кладуть compile_commands.json. */
 function candidateDbDirs(dir) {
   const c = [dir, path.join(dir, 'build'), path.join(dir, 'out'), path.join(dir, 'builddir')];
   try {
@@ -41,7 +37,6 @@ function candidateDbDirs(dir) {
   return c;
 }
 
-/** Найближча папка з compile_commands.json (від файлу вгору до кореня workspace). */
 function findCompileCommandsDir(fileDir, rootDir) {
   for (const dir of ancestors(fileDir, rootDir)) {
     for (const cand of candidateDbDirs(dir)) {
@@ -51,7 +46,6 @@ function findCompileCommandsDir(fileDir, rootDir) {
   return null;
 }
 
-/** Корінь CMake-проєкту: найвища папка з CMakeLists.txt між файлом і коренем workspace. */
 function findCMakeRoot(fileDir, rootDir) {
   let found = null;
   for (const dir of ancestors(fileDir, rootDir)) {
@@ -62,7 +56,6 @@ function findCMakeRoot(fileDir, rootDir) {
 
 const HEADER_DIR_NAMES = ['include', 'inc', 'includes', 'headers', 'src', 'source'];
 
-/** Запасний варіант без системи збірки: -I для папки файлу, предків і типових include/src. */
 function fallbackIncludeArgs(fileDir, rootDir) {
   const dirs = [];
   for (const dir of ancestors(fileDir, rootDir)) {
@@ -75,13 +68,11 @@ function fallbackIncludeArgs(fileDir, rootDir) {
   return [...new Set(dirs)].map((d) => `-I${d}`);
 }
 
-/** Папка (у службовому сховищі розширення), куди генерується compile_commands.json для кореня CMake. */
 function generatedDbDir(storageDir, cmakeRoot) {
   const hash = crypto.createHash('sha1').update(cmakeRoot).digest('hex').slice(0, 12);
   return path.join(storageDir, 'cmake', `${path.basename(cmakeRoot)}-${hash}`);
 }
 
-/** Запускає `cmake -S root -B out -DCMAKE_EXPORT_COMPILE_COMMANDS=ON`. */
 function generateCompileCommands(cmake, cmakeRoot, outDir, extraArgs = [], timeoutMs = 180000) {
   fs.mkdirSync(outDir, { recursive: true });
   const args = ['-S', cmakeRoot, '-B', outDir, '-DCMAKE_EXPORT_COMPILE_COMMANDS=ON', ...extraArgs];

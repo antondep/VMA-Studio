@@ -1,12 +1,9 @@
 'use strict';
-// Логіка запуску аналізатора і розбору виводу. Не залежить від API VS Code,
-// тому її можна тестувати звичайним node.
 
 const { execFile } = require('child_process');
 const os = require('os');
 const path = require('path');
 
-/** Підставляє ${workspaceFolder}, ${fileDirname}, ${env:NAME} і ~ . */
 function expandVars(value, vars) {
   if (typeof value !== 'string') return value;
   let out = value
@@ -17,7 +14,6 @@ function expandVars(value, vars) {
   return out;
 }
 
-/** Будує аргументи командного рядка для analyzer. */
 function buildArgs(filePath, cfg) {
   const args = ['--format=json'];
   if (cfg.rules && cfg.rules.trim()) args.push(`--rules=${cfg.rules.trim()}`);
@@ -31,7 +27,6 @@ function buildArgs(filePath, cfg) {
 
 const CLANG_DIAG_RE = /^(.*?):(\d+):(\d+):\s+(fatal error|error|warning|note):\s+(.*)$/;
 
-/** Розбирає stderr Clang (помилки компіляції) у список діагностик. */
 function parseCompilerErrors(stderr) {
   const result = [];
   for (const line of stderr.split(/\r?\n/)) {
@@ -53,7 +48,6 @@ function parseCompilerErrors(stderr) {
   return result;
 }
 
-/** Розбирає JSON-вивід аналізатора. Повертає масив діагностик. */
 function parseAnalyzerOutput(stdout) {
   const start = stdout.indexOf('[');
   const end = stdout.lastIndexOf(']');
@@ -62,11 +56,6 @@ function parseAnalyzerOutput(stdout) {
   return data.map((d) => ({ ...d, source: 'VMA' }));
 }
 
-/**
- * Запускає analyzer для одного файлу.
- * Повертає Promise<{ diagnostics, stderr, exitCode }>, або кидає помилку
- * з code === 'ENOENT', якщо бінарник не знайдено.
- */
 function runAnalyzer(exe, filePath, cfg, opts = {}) {
   const args = buildArgs(filePath, cfg);
   return new Promise((resolve, reject) => {
@@ -82,7 +71,6 @@ function runAnalyzer(exe, filePath, cfg, opts = {}) {
       (err, stdout, stderr) => {
         if (err && (err.code === 'ENOENT' || err.code === 'EACCES')) return reject(err);
         if (err && err.killed) return reject(Object.assign(new Error('timeout'), { code: 'TIMEOUT' }));
-        // 0 = все добре, 1 = є попередження, 2 = помилка компіляції / опцій
         const exitCode = err ? (typeof err.code === 'number' ? err.code : 2) : 0;
         let diagnostics;
         try {
@@ -98,7 +86,6 @@ function runAnalyzer(exe, filePath, cfg, opts = {}) {
   });
 }
 
-/** Перетворює колонку в байтах UTF-8 (як дає Clang) на індекс символу JS (UTF-16). */
 function byteColumnToCharIndex(lineText, byteColumn1Based) {
   const bytes = Math.max(0, byteColumn1Based - 1);
   const buf = Buffer.from(lineText, 'utf8');

@@ -13,16 +13,15 @@ const SOURCE_EXT = new Set(['.c', '.cc', '.cpp', '.cxx', '.c++', '.h', '.hh', '.
 let collection;
 let output;
 let status;
-const running = new Map(); // файл -> дочірній процес (щоб скасовувати попередній запуск)
-const timers = new Map();  // файл -> таймер debounce
+const running = new Map();
+const timers = new Map();
 let errorShown = false;
-let storageDir;            // службова папка розширення (поза проєктом користувача)
-const cmakeJobs = new Map(); // корінь CMake -> Promise<dir|null>
+let storageDir;
+const cmakeJobs = new Map();
 const cmakeFailed = new Set();
-let workspaceScan = null;  // { cancel(), done, total } поточне сканування проєкту
+let workspaceScan = null;
 let busyFiles = 0;
 
-// ───────────────────────────── налаштування ─────────────────────────────
 
 function getConfig(uri) {
   const c = vscode.workspace.getConfiguration('vmaAnalyzer', uri);
@@ -33,7 +32,6 @@ function getConfig(uri) {
   };
   return {
     cwd: vars.workspaceFolder,
-    // Порожнє значення (напр. стерте у Workspace) = значення за замовчуванням.
     exe: expandVars((c.get('executablePath') || '').trim() || 'vma-analyzer', vars),
     compilerArgs: (c.get('compilerArgs') || []).map((a) => expandVars(a, vars)),
     compileCommandsDir: expandVars(c.get('compileCommandsDir') || '', vars),
@@ -54,9 +52,6 @@ function isCandidate(uri) {
   return uri.scheme === 'file' && SOURCE_EXT.has(path.extname(uri.fsPath).toLowerCase());
 }
 
-// ───────────────────────────── CMake / прапорці ─────────────────────────────
-
-/** Генерує (один раз на корінь) compile_commands.json для CMake-проєкту у службовій папці. */
 function ensureCMakeDb(cmakeRoot, cfg) {
   if (cmakeJobs.has(cmakeRoot)) return cmakeJobs.get(cmakeRoot);
   const outDir = detect.generatedDbDir(storageDir, cmakeRoot);
@@ -82,13 +77,6 @@ function ensureCMakeDb(cmakeRoot, cfg) {
   return job;
 }
 
-/**
- * Визначає, з якими прапорцями компілювати файл:
- *  1) явне налаштування compileCommandsDir;
- *  2) готовий compile_commands.json у проєкті (корінь, build/, cmake-build-* …);
- *  3) CMakeLists.txt → генеруємо compile_commands.json самі;
- *  4) інакше – compilerArgs + -I для папки файлу та типових include/src.
- */
 async function resolveBuildConfig(file, cfg) {
   if (cfg.compileCommandsDir) return { ...cfg, how: `compile_commands.json from settings (${cfg.compileCommandsDir})` };
 
@@ -108,13 +96,12 @@ async function resolveBuildConfig(file, cfg) {
     }
   }
 
-  // Без бази компіляції: підбираємо мову і шляхи самі.
   const ext = path.extname(file).toLowerCase();
   let args = [...cfg.compilerArgs];
   if (ext === '.c') {
-    args = args.filter((a) => !/^-std=(c|gnu)\+\+/.test(a)); // -std=c++20 для C-файлу = помилка
+    args = args.filter((a) => !/^-std=(c|gnu)\+\+/.test(a));
   } else if (ext === '.h') {
-    args.unshift('-x', 'c++'); // Clang за замовчуванням вважає .h кодом на C
+    args.unshift('-x', 'c++');
   }
   const includes = cfg.autoDetect !== false ? detect.fallbackIncludeArgs(fileDir, root) : [];
   return {
@@ -124,9 +111,6 @@ async function resolveBuildConfig(file, cfg) {
   };
 }
 
-// ───────────────────────────── діагностики ─────────────────────────────
-
-/** Текст рядків файлу: з відкритого редактора, або з диска. */
 function lineSource(file) {
   const doc = vscode.workspace.textDocuments.find((t) => t.uri.fsPath === file);
   if (doc) return { lineCount: doc.lineCount, line: (i) => doc.lineAt(i).text };
@@ -135,7 +119,6 @@ function lineSource(file) {
   return { lineCount: lines.length, line: (i) => lines[i] || '' };
 }
 
-/** Перетворює діагностику аналізатора на vscode.Diagnostic. */
 function toVsDiagnostic(d, src) {
   const clampLine = (l) => Math.min(Math.max(l - 1, 0), Math.max(src.lineCount - 1, 0));
   const toPos = (p) => {
@@ -145,7 +128,6 @@ function toVsDiagnostic(d, src) {
 
   let range = new vscode.Range(toPos(d.range.start), toPos(d.range.end));
   if (range.isEmpty) {
-    // Для помилок Clang маємо лише точку – підкреслюємо слово під нею.
     const text = src.line(range.start.line);
     let e = range.start.character;
     while (e < text.length && /[\w"<>./]/.test(text[e])) e++;
@@ -160,7 +142,6 @@ function toVsDiagnostic(d, src) {
   return diag;
 }
 
-/** Оновлює рядок стану: загальна кількість попереджень у проєкті. */
 function updateStatus() {
   if (workspaceScan) {
     status.text = `$(sync~spin) VMA ${workspaceScan.done}/${workspaceScan.total}`;
@@ -216,10 +197,6 @@ function reportError(err, cfg) {
   }
 }
 
-/**
- * Аналізує один файл і записує результат у вкладку Problems.
- * Повертає true – успіх, false – файл пропущено/скасовано; кидає помилку, якщо аналізатор не запускається.
- */
 async function analyzeFile(file, reason) {
   const uri = vscode.Uri.file(file);
   const cfg = await resolveBuildConfig(file, getConfig(uri));
@@ -235,13 +212,12 @@ async function analyzeFile(file, reason) {
       cwd: cfg.cwd,
       onSpawn: (c) => { child = c; running.set(file, c); },
     });
-    if (running.get(file) !== child) return false; // за цей час почався новіший запуск
+    if (running.get(file) !== child) return false;
 
     output.appendLine(`[${new Date().toLocaleTimeString()}] (${reason}) ${path.relative(cfg.cwd, file) || file}: flags = ${cfg.how}`);
     output.appendLine(`  ${cfg.exe} ${res.args.join(' ')} → exit ${res.exitCode}, ${res.diagnostics.length} issue(s)`);
     if (res.stderr.trim() && reason !== 'project') output.appendLine(res.stderr.trimEnd());
 
-    // Групуємо за файлами (помилки компіляції можуть бути у заголовках).
     const byFile = new Map([[file, []]]);
     const sources = new Map();
     for (const d of res.diagnostics) {
@@ -251,7 +227,6 @@ async function analyzeFile(file, reason) {
       byFile.get(target).push(toVsDiagnostic(d, sources.get(target)));
     }
     for (const [f, diags] of byFile) {
-      // Не затираємо попередження іншого файлу помилками компіляції з цього.
       if (f !== file) diags.push(...(collection.get(vscode.Uri.file(f)) || []).filter((x) => x.source === 'VMA'));
       collection.set(vscode.Uri.file(f), diags);
     }
@@ -281,7 +256,6 @@ function schedule(uri, reason, delay = 150) {
   }, delay));
 }
 
-// ───────────────────────────── весь проєкт ─────────────────────────────
 
 async function findProjectFiles() {
   const c = vscode.workspace.getConfiguration('vmaAnalyzer');
@@ -325,7 +299,7 @@ async function analyzeProject(trigger) {
           try {
             await analyzeFile(file, 'project');
           } catch (err) {
-            if (err.code === 'ENOENT' || err.code === 'EACCES') fatal = err; // без бінарника далі немає сенсу
+            if (err.code === 'ENOENT' || err.code === 'EACCES') fatal = err;
             else output.appendLine(`  ${path.basename(file)}: ${err.message}`);
           }
           scan.done++;
@@ -352,8 +326,6 @@ async function analyzeProject(trigger) {
   }
 }
 
-// ───────────────────────────── активація ─────────────────────────────
-
 function activate(context) {
   storageDir = context.globalStorageUri.fsPath;
   collection = vscode.languages.createDiagnosticCollection('vma');
@@ -379,7 +351,6 @@ function activate(context) {
     }),
 
     vscode.workspace.onDidSaveTextDocument((doc) => {
-      // Змінився CMakeLists.txt → згенеруємо compile_commands.json заново і перевіримо проєкт.
       const base = path.basename(doc.uri.fsPath);
       if (base === 'CMakeLists.txt' || base.endsWith('.cmake')) {
         resetCMake();
@@ -390,7 +361,6 @@ function activate(context) {
     }),
     vscode.workspace.onDidOpenTextDocument((doc) => {
       if (!LANGS.has(doc.languageId) || !getConfig(doc.uri).runOnOpen) return;
-      // Файл уже перевірено разом із проєктом – повторно не запускаємо.
       if (workspaceScan || collection.has(doc.uri)) return;
       schedule(doc.uri, 'open', 300);
     }),
