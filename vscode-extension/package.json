@@ -1,7 +1,7 @@
 {
   "name": "vma-analyzer",
   "displayName": "VMA Static Analyzer",
-  "description": "Underlines issues found by the VMA-Studio static analyzer (rules 501, 502, 517, 523, 560, 570, 593, 606) directly in C/C++ code.",
+  "description": "Underlines issues found by the VMA-Studio static analyzer directly in C/C++ code.",
   "version": "0.3.0",
   "publisher": "vma-studio",
   "license": "MIT",
