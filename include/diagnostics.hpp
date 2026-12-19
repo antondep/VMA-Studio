@@ -11,7 +11,8 @@
 
 struct RuleInfo
 {
-    unsigned int id;
+    int id;
+    const char *group;
     const char *title;
 };
 
@@ -21,7 +22,7 @@ const RuleInfo *findRule(int id);
 enum class OutputFormat
 {
     Text,
-    Json 
+    Json
 };
 
 class DiagnosticReporter
@@ -30,9 +31,9 @@ public:
     static DiagnosticReporter &instance();
 
     void setFormat(OutputFormat f) { format_ = f; }
+    OutputFormat format() const { return format_; }
 
     void setIncludeHeaders(bool v) { includeHeaders_ = v; }
-    OutputFormat format() const { return format_; }
 
     void setColorEnabled(bool enabled) { color_ = enabled; }
     bool colorEnabled() const { return color_; }
@@ -47,9 +48,7 @@ public:
                 clang::ASTContext &context);
 
     void flush();
-
     void printSummary() const;
-
     void printJson() const;
     std::size_t totalWarnings() const { return total_; }
 
@@ -60,12 +59,11 @@ private:
         std::string file;
         unsigned line;
         unsigned column;
-        std::string lineText; 
-        unsigned rangeBegin;  
-        unsigned rangeEnd; 
-        unsigned caret;     
+        std::string lineText;
+        unsigned rangeBegin;
+        unsigned rangeEnd;
+        unsigned caret;
         std::string message;
-
         unsigned startLine, startColumn, endLine, endColumn;
     };
 

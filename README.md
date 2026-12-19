@@ -15,22 +15,42 @@ main.cpp:7:11: warning: suspicious precedence between bitwise '&' and comparison
 
 ## Rules
 
-| ID   | What it detects | Example |
-|------|-----------------|---------|
-| V501 | Identical sub-expressions on both sides of an operator | `b - b`, `x == x` |
-| V502 | Bitwise operator mixed with a comparison without parentheses | `a & 1 == 0` |
-| V517 | The same condition repeated in an `if` / `else if` chain | `if (x == 1) … else if (x == 1)` |
-| V523 | `then` branch is identical to the `else` branch | `if (c) x = 42; else x = 42;` |
-| V533 | Loop condition checks one variable, increment changes another | `for (i = 0; i < 10; ++j)` |
-| V534 | Loop counter moves away from its bound | `for (i = 0; i > 10; ++i)` |
-| V560 | Part of a condition is a constant `true` / `false` | `if (a && true)` |
-| V570 | Variable is assigned to itself | `a = a;` |
-| V593 | Assignment used as a condition | `if (a = 3)` |
-| V606 | Expression is always true / false | `x == 1 && x == 2` |
-| V621 | Unsigned loop counter compared with zero | `for (unsigned i = 10; i >= 0; --i)` |
-| V654 | Loop condition is false on the first iteration | `for (i = 10; i < 5; ++i)` |
+The analyzer has **30 rules**, grouped by the kind of code they check. Each group is one file in `src/rules/`.
 
-`main.cpp` in the repository contains an example of every rule.
+| Group | ID | What it detects | Example |
+|-------|----|-----------------|---------|
+| **expressions** | V501 | Identical sub-expressions on both sides of an operator | `b - b`, `x == x` |
+| | V502 | Bitwise operator mixed with a comparison without parentheses | `a & 1 == 0` |
+| | V514 | `sizeof` of a pointer used to count elements | `sizeof(p) / sizeof(p[0])` with `int *p` |
+| | V557 | Constant array index out of bounds | `int a[10]; a[10] = 0;` |
+| | V570 | Variable is assigned to itself | `a = a;` |
+| | V606 | Expression is always true / false | `x == 1 && x == 2` |
+| | V609 | Division by zero | `a / 0`, `a %= 0` |
+| | V610 | Shift by a negative amount or by the full bit width | `1 << 32` for a 32-bit `int` |
+| | V636 | Integer division converted to floating point | `double d = a / b;` |
+| **conditions** | V517 | The same condition repeated in an `if` / `else if` chain | `if (x == 1) … else if (x == 1)` |
+| | V523 | `then` branch is identical to the `else` branch | `if (c) x = 42; else x = 42;` |
+| | V529 | Odd semicolon after `if` / `for` / `while` | `if (x > 10); x = 0;` |
+| | V560 | Part of a condition is a constant `true` / `false` | `if (a && true)` |
+| | V593 | Assignment used as a condition (`if` and loops) | `if (a = 3)`, `while (x = n)` |
+| **loops** | V533 | Loop condition checks one variable, increment changes another | `for (i = 0; i < 10; ++j)` |
+| | V534 | Loop counter moves away from its bound | `for (i = 0; i > 10; ++i)` |
+| | V612 | Unconditional `break` / `return` at the end of a loop body | `while (x) { …; break; }` |
+| | V621 | Unsigned counter compared with zero (`for` and `while`) | `for (unsigned i = 10; i >= 0; --i)` |
+| | V654 | Loop condition is false on the first iteration | `for (i = 10; i < 5; ++i)` |
+| **switch** | V622 | Statement before the first `case` is never executed | `switch (x) { r = -1; case 1: … }` |
+| | V796 | A `case` falls through into the next one without `break` | `case 1: r = 1; case 2: …` |
+| **statements** | V519 | Variable assigned twice in a row, the first value is lost | `x = a; x = b;` |
+| | V530 | Result of `empty()` / `std::remove()` is not used | `v.empty();` (meant `v.clear()`) |
+| | V607 | Expression result is not used | `a == b;` (meant `a = b;`) |
+| **memory** | V575 | `memset` called with size 0 | `memset(buf, sizeof(buf), 0)` |
+| | V579 | `sizeof` of a pointer used as a buffer size | `memcpy(dst, src, sizeof(dst))` with `char *dst` |
+| | V611 | `new[]` released with `delete` (or `new` with `delete[]`) | `int *p = new int[10]; delete p;` |
+| **declarations** | V573 | Variable used in its own initialization | `int x = x + 1;` |
+| | V591 | Non-void function has no `return` | `int f(int a) { a++; }` |
+| | V763 | Parameter overwritten before it is used | `void f(int n) { n = 10; … }` |
+
+`main.cpp` in the repository contains an example of every rule, plus correct code (marked `OK`) that must not be reported.
 
 ---
 
@@ -42,11 +62,19 @@ source file → ClangTool → AST → rules → DiagnosticReporter → terminal 
 
 1. **ClangTool** parses each file exactly like the compiler, using the given flags or a `compile_commands.json`.
 2. The result is an **Abstract Syntax Tree (AST)**: a tree of declarations, statements and expressions with full type information.
-3. `ASTVisitor` (a `RecursiveASTVisitor`) walks the tree and passes the relevant nodes to the rules:
-   - `VisitBinaryOperator` → 501, 502, 570, 606
-   - `VisitIfStmt` → 517, 523, 560, 593
-   - `VisitForStmt` → 533, 534, 621, 654
-4. Each rule is an independent module with one `check()` function. To compare expressions, rules strip parentheses and implicit casts (`IgnoreParenImpCasts`) and compare the structural fingerprints of the sub-trees (`Stmt::Profile`), so `(b) - b` and `b - b` are treated the same way.
+3. `ASTVisitor` (a `RecursiveASTVisitor`) walks the tree and passes each interesting node to its group of rules:
+
+   | Visit method | Group entry point | File |
+   |---|---|---|
+   | `VisitBinaryOperator`, `VisitImplicitCastExpr`, `VisitArraySubscriptExpr` | `rules::onBinaryOperator`, `rules::onImplicitCast`, `rules::onArraySubscript` | `expressions.cpp` |
+   | `VisitIfStmt` | `rules::onIf` | `conditions.cpp` |
+   | `VisitForStmt`, `VisitWhileStmt` | `rules::onFor`, `rules::onWhile` | `loops.cpp` |
+   | `VisitSwitchStmt` | `rules::onSwitch` | `switch.cpp` |
+   | `VisitCompoundStmt` | `rules::onBlock` | `statements.cpp` |
+   | `VisitCallExpr`, `VisitCXXDeleteExpr` | `rules::onCall`, `rules::onDelete` | `memory.cpp` |
+   | `VisitVarDecl`, `VisitFunctionDecl` | `rules::onVarDecl`, `rules::onFunction` | `declarations.cpp` |
+
+4. Inside a group, every rule is a small function, and the entry point simply calls all of them. Code needed by several rules lives in `utils` (`sameExpr`, `asVar`, `intValue`, `report`, …). To compare expressions, `sameExpr` strips parentheses and implicit casts (`IgnoreParenImpCasts`) and compares the structural fingerprints of the sub-trees (`Stmt::Profile`), so `(b) - b` and `b - b` are treated the same way.
 5. Rules do not print anything themselves. They pass the location and the source range of the problem to **`DiagnosticReporter`**, which sorts and de-duplicates the warnings and prints them either as clang-style text or as JSON.
 6. The **VS Code extension** runs the analyzer with `--format=json` and turns the result into native editor diagnostics (underlines and the *Problems* panel).
 
@@ -57,15 +85,24 @@ source file → ClangTool → AST → rules → DiagnosticReporter → terminal 
 ```
 VMA-Studio/
 ├── CMakeLists.txt
-├── main.cpp                  # sample file with one bug for every rule
+├── main.cpp                  # sample file: one bug for every rule + correct code
 ├── include/
 │   ├── parser.hpp            # ASTVisitor, ASTConsumer, FrontendAction
 │   ├── diagnostics.hpp       # DiagnosticReporter, list of rules
-│   └── rules/ruleNNN.hpp
+│   ├── rules.hpp             # entry points of all rule groups
+│   └── utils.hpp             # helpers shared by the rules
 ├── src/
-│   ├── parser.cpp            # main(), command-line options, rule dispatch
-│   ├── diagnostics.cpp       # text and JSON output
-│   └── rules/ruleNNN.cpp     # one file per rule
+│   ├── parser.cpp            # main(), command-line options, Visit methods
+│   ├── diagnostics.cpp       # list of rules, text and JSON output
+│   ├── utils.cpp
+│   └── rules/
+│       ├── expressions.cpp   # 501 502 514 557 570 606 609 610 636
+│       ├── conditions.cpp    # 517 523 529 560 593
+│       ├── loops.cpp         # 533 534 612 621 654
+│       ├── switch.cpp        # 622 796
+│       ├── statements.cpp    # 519 530 607
+│       ├── memory.cpp        # 575 579 611
+│       └── declarations.cpp  # 573 591 763
 └── vscode-extension/
     ├── package.json          # extension manifest: commands, settings
     ├── extension.js          # integration with VS Code
@@ -78,12 +115,12 @@ VMA-Studio/
 
 ## How to run the VMA analyzer
 
-Tested on Ubuntu 24.04 and 22.04.
+Tested on Ubuntu 24.04.
 
 ### 1. Install dependencies
 
 ```bash
-sudo apt install -y git build-essential cmake clang llvm-dev libclang-dev
+sudo apt install -y git build-essential cmake clang-18 llvm-18-dev libclang-18-dev libzstd-dev
 ```
 
 ### 2. Clone and build
@@ -101,7 +138,7 @@ cmake --build build -j$(nproc)
 ./build/analyzer main.cpp -- -std=c++20
 ```
 
-You should see 13 warnings (one or more for every rule) with the problematic code underlined.
+You should see 38 warnings (one or more for every rule) with the problematic code underlined.
 
 ### 4. Make it available everywhere
 
@@ -134,7 +171,7 @@ Open any C/C++ project in VS Code (**File → Open Folder**).
 - Problems are underlined right in the code. Hover to see the message.
 - All problems are listed in the **Problems** tab (`Ctrl+Shift+M`).
 - A file is checked again every time you save it.
-- The status bar at the bottom shows `⚠ VMA 13` (number of warnings) or `✓ VMA` (no issues).
+- The status bar at the bottom shows `⚠ VMA 38` (number of warnings) or `✓ VMA` (no issues).
 
 No extra setup is needed for other projects.
 
@@ -192,10 +229,37 @@ The extension contains no analysis logic. It is installed directly from the `vsc
 
 ---
 
+## Adding a new rule
+
+1. Pick the group by the kind of code the rule checks (see the table in *How it works*) and open its file in `src/rules/`.
+2. Write the rule as a function in the anonymous namespace at the top of the file and report through `utils::report`:
+   ```cpp
+   // V609: x / 0
+   void divisionByZero(const BinaryOperator *op, ASTContext &ctx)
+   {
+       if (op->getOpcode() == BO_Div && isZero(op->getRHS()))
+           report(609, op->getOperatorLoc(), op->getSourceRange(), "division by zero", ctx);
+   }
+   ```
+   The second argument is where `^` is placed, the third is the range that is underlined. Use the helpers from `utils.hpp` (`sameExpr`, `asVar`, `intValue`, `isZero`) instead of writing them again.
+3. Call it from the group's entry point at the bottom of the file (for example `rules::onBinaryOperator`).
+4. Add `{609, "expressions", "Division by zero"}` to `allRules()` in `src/diagnostics.cpp`.
+5. Add an example to `main.cpp` and rebuild.
+
+A rule for a new kind of node (for example `do … while`) needs a new group: a new file in `src/rules/`, its entry point in `include/rules.hpp`, a `Visit…` method in `include/parser.hpp` and `src/parser.cpp`, and the file in `add_executable` in `CMakeLists.txt`.
+
+The CLI options, JSON output and the VS Code extension work with new rules automatically.
+
+---
+
 ## Known limitations
 
 - Only constructs written explicitly in the code are checked. Values are not tracked across statements or functions.
-- Some rules can give false positives, for example V501 on `sizeof(uintptr_t) <= sizeof(uint64_t)` on platforms where both types are the same.
+- Rules look only at the code pattern itself, so some unusual but intentional code can be reported; for example a `switch` case that falls through on purpose should be marked with `[[fallthrough]];`.
 - A file that does not compile with the detected flags is only partially analyzed (marked with red `clang` errors).
 
 ---
+
+## Authors
+
+Maxim Holovin, Anton Deputat, Viktor Pakholok — Ukrainian Catholic University, Faculty of Applied Science.

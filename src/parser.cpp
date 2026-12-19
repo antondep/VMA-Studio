@@ -1,17 +1,6 @@
 #include "parser.hpp"
 #include "diagnostics.hpp"
-#include "rules/rule501.hpp"
-#include "rules/rule502.hpp"
-#include "rules/rule517.hpp"
-#include "rules/rule523.hpp"
-#include "rules/rule533.hpp"
-#include "rules/rule534.hpp"
-#include "rules/rule560.hpp"
-#include "rules/rule570.hpp"
-#include "rules/rule593.hpp"
-#include "rules/rule606.hpp"
-#include "rules/rule621.hpp"
-#include "rules/rule654.hpp"
+#include "rules.hpp"
 
 #include <clang/Tooling/ArgumentsAdjusters.h>
 #include <clang/Tooling/CommonOptionsParser.h>
@@ -68,43 +57,82 @@ static cl::extrahelp MoreHelp(
     "  analyzer --format=json main.cpp --     (machine-readable output)\n"
     "\nExit codes: 0 = no issues, 1 = issues found, 2 = usage/compilation error\n");
 
-#define RUN_RULE(id, call)                                \
-    if (DiagnosticReporter::instance().isRuleEnabled(id)) \
-    {                                                     \
-        call;                                             \
-    }
-
 bool ASTVisitor::VisitBinaryOperator(clang::BinaryOperator *op)
 {
-    RUN_RULE(501, rule501::check(op, context_));
-    RUN_RULE(502, rule502::check(op, context_));
-    RUN_RULE(570, rule570::check(op, context_));
-    RUN_RULE(606, rule606::check(op, context_));
+    rules::onBinaryOperator(op, *context_);
+    return true;
+}
+
+bool ASTVisitor::VisitImplicitCastExpr(clang::ImplicitCastExpr *cast)
+{
+    rules::onImplicitCast(cast, *context_);
     return true;
 }
 
 bool ASTVisitor::VisitIfStmt(clang::IfStmt *stmt)
 {
-    RUN_RULE(517, rule517::check(stmt, context_));
-    RUN_RULE(523, rule523::check(stmt, context_));
-    RUN_RULE(560, rule560::check(stmt, context_));
-    RUN_RULE(593, rule593::check(stmt, context_));
+    rules::onIf(stmt, *context_);
     return true;
 }
 
 bool ASTVisitor::VisitForStmt(clang::ForStmt *stmt)
 {
-    RUN_RULE(533, rule533::check(stmt, context_));
-    RUN_RULE(534, rule534::check(stmt, context_));
-    RUN_RULE(654, rule654::check(stmt, context_));
-    RUN_RULE(621, rule621::check(stmt, context_));
+    rules::onFor(stmt, *context_);
+    return true;
+}
+
+bool ASTVisitor::VisitWhileStmt(clang::WhileStmt *stmt)
+{
+    rules::onWhile(stmt, *context_);
+    return true;
+}
+
+bool ASTVisitor::VisitSwitchStmt(clang::SwitchStmt *stmt)
+{
+    rules::onSwitch(stmt, *context_);
+    return true;
+}
+
+bool ASTVisitor::VisitArraySubscriptExpr(clang::ArraySubscriptExpr *e)
+{
+    rules::onArraySubscript(e, *context_);
+    return true;
+}
+
+bool ASTVisitor::VisitCompoundStmt(clang::CompoundStmt *block)
+{
+    rules::onBlock(block, *context_);
+    return true;
+}
+
+bool ASTVisitor::VisitCallExpr(clang::CallExpr *call)
+{
+    rules::onCall(call, *context_);
+    return true;
+}
+
+bool ASTVisitor::VisitCXXDeleteExpr(clang::CXXDeleteExpr *del)
+{
+    rules::onDelete(del, *context_);
+    return true;
+}
+
+bool ASTVisitor::VisitVarDecl(clang::VarDecl *var)
+{
+    rules::onVarDecl(var, *context_);
+    return true;
+}
+
+bool ASTVisitor::VisitFunctionDecl(clang::FunctionDecl *fn)
+{
+    rules::onFunction(fn, *context_);
     return true;
 }
 
 static bool parseRules(const std::string &text, std::set<int> &out)
 {
     SmallVector<StringRef, 16> parts;
-    StringRef(text).split(parts, ',', -1,false);
+    StringRef(text).split(parts, ',', -1, false);
 
     for (StringRef part : parts)
     {
@@ -124,8 +152,16 @@ static bool parseRules(const std::string &text, std::set<int> &out)
 static void printRules()
 {
     std::cout << "Available rules:\n";
+    std::string group;
     for (const auto &r : allRules())
+    {
+        if (group != r.group)
+        {
+            group = r.group;
+            std::cout << "\n  [" << group << "]\n";
+        }
         std::cout << "  " << r.id << "  " << r.title << "\n";
+    }
 }
 
 int main(int argc, const char **argv)

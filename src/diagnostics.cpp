@@ -42,18 +42,36 @@ namespace
 const std::vector<RuleInfo> &allRules()
 {
     static const std::vector<RuleInfo> rules = {
-        {501, "Identical sub-expressions on both sides of an operator"},
-        {502, "Suspicious precedence of bitwise and comparison operators"},
-        {517, "Identical conditions in 'if' / 'else if' chain"},
-        {523, "'then' branch is equivalent to 'else' branch"},
-        {533, "Loop condition checks one variable while increment another"},
-        {534, "Incorrect termination condition direction in loop"},
-        {560, "Part of conditional expression is always true/false"},
-        {570, "Variable is assigned to itself"},
-        {593, "Assignment used as a condition"},
-        {606, "Expression is always true/false"},
-        {621, "Useless comparison of unsigned variable with zero in loop"},
-        {654, "Loop condition is always false on the first iteration"},
+        {501, "expressions",  "Identical sub-expressions on both sides of an operator"},
+        {502, "expressions",  "Suspicious precedence of bitwise and comparison operators"},
+        {514, "expressions",  "sizeof of a pointer divided by another value"},
+        {557, "expressions",  "Constant array index out of bounds"},
+        {570, "expressions",  "Variable is assigned to itself"},
+        {606, "expressions",  "Expression is always true/false"},
+        {609, "expressions",  "Division by zero"},
+        {610, "expressions",  "Shift by a negative amount or by the full bit width"},
+        {636, "expressions",  "Integer division converted to floating point"},
+        {517, "conditions",   "Identical conditions in 'if' / 'else if' chain"},
+        {523, "conditions",   "'then' branch is equivalent to 'else' branch"},
+        {529, "conditions",   "Odd semicolon after 'if' / 'for' / 'while'"},
+        {560, "conditions",   "Part of conditional expression is always true/false"},
+        {593, "conditions",   "Assignment used as a condition"},
+        {533, "loops",        "Loop condition checks one variable while increment another"},
+        {534, "loops",        "Incorrect termination condition direction in loop"},
+        {612, "loops",        "Unconditional 'break' / 'return' at the end of a loop body"},
+        {621, "loops",        "Useless comparison of unsigned variable with zero in loop"},
+        {654, "loops",        "Loop condition is always false on the first iteration"},
+        {622, "switch",       "Statement before the first 'case' is never executed"},
+        {796, "switch",       "Possibly missing 'break' in 'switch'"},
+        {519, "statements",   "Variable is assigned twice in a row"},
+        {530, "statements",   "Result of 'empty()' / 'std::remove()' is not used"},
+        {607, "statements",   "Expression result is not used"},
+        {575, "memory",       "memset is called with size 0"},
+        {579, "memory",       "sizeof of a pointer used as a buffer size"},
+        {611, "memory",       "Mismatched 'new[]' / 'delete' or 'new' / 'delete[]'"},
+        {573, "declarations", "Variable is used in its own initialization"},
+        {591, "declarations", "Non-void function has no 'return'"},
+        {763, "declarations", "Parameter is overwritten before it is used"},
     };
     return rules;
 }
@@ -268,8 +286,8 @@ void DiagnosticReporter::printSummary() const
         std::size_t count = it == perRule_.end() ? 0 : it->second;
 
         std::string row = "  " + std::to_string(rule.id) + "  " + rule.title;
-        if (row.size() < 66)
-            row.append(66 - row.size(), ' ');
+        if (row.size() < 70)
+            row.append(70 - row.size(), ' ');
         row += std::to_string(count);
 
         std::cout << (count ? paint(kWarn, row) : paint(kDim, row)) << "\n";
