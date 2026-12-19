@@ -129,6 +129,54 @@ bool ASTVisitor::VisitFunctionDecl(clang::FunctionDecl *fn)
     return true;
 }
 
+bool ASTVisitor::TraverseFunctionDecl(clang::FunctionDecl *fn)
+{
+    clang::FunctionDecl *prev = currentFunction_;
+    currentFunction_ = fn;
+    bool res = RecursiveASTVisitor::TraverseFunctionDecl(fn);
+    currentFunction_ = prev;
+    return res;
+}
+
+bool ASTVisitor::TraverseCXXDestructorDecl(clang::CXXDestructorDecl *dtor)
+{
+    clang::FunctionDecl *prev = currentFunction_;
+    currentFunction_ = dtor;
+    bool res = RecursiveASTVisitor::TraverseCXXDestructorDecl(dtor);
+    currentFunction_ = prev;
+    return res;
+}
+
+bool ASTVisitor::VisitCXXTryStmt(clang::CXXTryStmt *stmt)
+{
+    rules::onTry(stmt, *context_);
+    return true;
+}
+
+bool ASTVisitor::VisitCXXCatchStmt(clang::CXXCatchStmt *stmt)
+{
+    rules::onCatch(stmt, *context_);
+    return true;
+}
+
+bool ASTVisitor::VisitCXXThrowExpr(clang::CXXThrowExpr *expr)
+{
+    rules::onThrow(expr, currentFunction_, *context_);
+    return true;
+}
+
+bool ASTVisitor::VisitCXXForRangeStmt(clang::CXXForRangeStmt *stmt)
+{
+    rules::onRangeFor(stmt, *context_);
+    return true;
+}
+
+bool ASTVisitor::VisitCStyleCastExpr(clang::CStyleCastExpr *cast)
+{
+    rules::onCStyleCast(cast, *context_);
+    return true;
+}
+
 static bool parseRules(const std::string &text, std::set<int> &out)
 {
     SmallVector<StringRef, 16> parts;

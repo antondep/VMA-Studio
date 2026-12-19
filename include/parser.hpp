@@ -23,8 +23,16 @@ public:
     bool VisitCXXDeleteExpr(clang::CXXDeleteExpr *del);
     bool VisitVarDecl(clang::VarDecl *var);
     bool VisitFunctionDecl(clang::FunctionDecl *fn);
+    bool TraverseFunctionDecl(clang::FunctionDecl *fn);
+    bool TraverseCXXDestructorDecl(clang::CXXDestructorDecl *dtor);
+    bool VisitCXXTryStmt(clang::CXXTryStmt *stmt);
+    bool VisitCXXCatchStmt(clang::CXXCatchStmt *stmt);
+    bool VisitCXXThrowExpr(clang::CXXThrowExpr *expr);
+    bool VisitCXXForRangeStmt(clang::CXXForRangeStmt *stmt);
+    bool VisitCStyleCastExpr(clang::CStyleCastExpr *cast);
 
 private:
+    clang::FunctionDecl *currentFunction_ = nullptr;
     clang::ASTContext *context_;
 };
 

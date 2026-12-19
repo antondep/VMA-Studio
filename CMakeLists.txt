@@ -28,6 +28,9 @@ add_executable(analyzer
     src/rules/statements.cpp
     src/rules/memory.cpp
     src/rules/declarations.cpp
+    src/rules/exceptions.cpp 
+    src/rules/containers.cpp 
+    src/rules/types.cpp
 )
 
 # Built-in Clang headers (stddef.h, stdarg.h, ...)

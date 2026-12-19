@@ -37,4 +37,17 @@ namespace rules
     void assignmentInCondition(const clang::Expr *cond, clang::ASTContext &ctx);
     void oddSemicolon(const clang::Stmt *body, clang::SourceLocation keyword,
                       const char *keywordName, bool hasElse, clang::ASTContext &ctx);
+    
+    void onTry(const clang::CXXTryStmt *stmt, clang::ASTContext &ctx);
+    void onCatch(const clang::CXXCatchStmt *stmt, clang::ASTContext &ctx);
+    void onThrow(const clang::CXXThrowExpr *expr, const clang::FunctionDecl *enclosingFn, clang::ASTContext &ctx);
+
+    void onContainerBinaryOp(const clang::BinaryOperator *op, clang::ASTContext &ctx);
+    void onContainerCall(const clang::CallExpr *call, clang::ASTContext &ctx);
+    void onRangeFor(const clang::CXXForRangeStmt *stmt, clang::ASTContext &ctx);
+    void onLoopEndl(const clang::Stmt *body, clang::ASTContext &ctx);
+
+    void onTypeBinaryOp(const clang::BinaryOperator *op, clang::ASTContext &ctx);
+    void onTypeImplicitCast(const clang::ImplicitCastExpr *cast, clang::ASTContext &ctx);
+    void onCStyleCast(const clang::CStyleCastExpr *cast, clang::ASTContext &ctx);
 }
