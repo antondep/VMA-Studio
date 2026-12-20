@@ -14,18 +14,18 @@ main.cpp:7:11: warning: suspicious precedence between bitwise '&' and comparison
 ---
 
 ## Rules
-The analyzer has **42 rules**, grouped by the kind of code they check. Each group is one file in `src/rules/`.
+The analyzer has **42 rules**, grouped by the kind of code they check. Each group is one file in `src/rules/`. Rules `V901`–`V906` are custom VMA-Studio diagnostics; the rest follow PVS-Studio numbering.
 
 | Group | ID | What it detects | Example |
 |-------|----|-----------------|---------|
 | **expressions** | V501 | Identical sub-expressions on both sides of an operator | `b - b`, `x == x` |
-| | V502 | Bitwise operator mixed with a comparison without parentheses | `a & 1 == 0` |
 | | V514 | `sizeof` of a pointer used to count elements | `sizeof(p) / sizeof(p[0])` with `int *p` |
+| | V547 | Expression is always true / false | `x == 1 && x == 2` |
 | | V557 | Constant array index out of bounds | `int a[10]; a[10] = 0;` |
 | | V570 | Variable is assigned to itself | `a = a;` |
-| | V606 | Expression is always true / false | `x == 1 && x == 2` |
 | | V609 | Division by zero | `a / 0`, `a %= 0` |
 | | V610 | Shift by a negative amount or by the full bit width | `1 << 32` for a 32-bit `int` |
+| | V634 | Bitwise operator mixed with a comparison without parentheses | `a & 1 == 0` |
 | | V636 | Integer division converted to floating point | `double d = a / b;` |
 | **conditions** | V517 | The same condition repeated in an `if` / `else if` chain | `if (x == 1) … else if (x == 1)` |
 | | V523 | `then` branch is identical to the `else` branch | `if (c) x = 42; else x = 42;` |
@@ -48,19 +48,18 @@ The analyzer has **42 rules**, grouped by the kind of code they check. Each grou
 | **declarations** | V573 | Variable used in its own initialization | `int x = x + 1;` |
 | | V591 | Non-void function has no `return` | `int f(int a) { a++; }` |
 | | V763 | Parameter overwritten before it is used | `void f(int n) { n = 10; … }` |
-| **exceptions** | V801 | `throw` inside a destructor or `noexcept` function | `~BadDtor() { throw …; }` |
-| | V802 | Exception object caught by value instead of `const&` | `catch (std::runtime_error e)` |
-| | V803 | Empty `catch` block silently swallows exceptions | `catch (...) {}` |
-| | V804 | Unreachable or shadowed `catch` handler | `catch (std::exception&) … catch (std::runtime_error&)` |
-| **containers** | V811 | Comparing `size()` with `0` instead of calling `empty()` | `v.size() == 0`, `v.size() > 0` |
-| | V812 | Container modified inside a range-based `for` loop | `for (int x : v) v.push_back(4);` |
-| | V813 | Using `std::endl` inside a loop instead of `'\n'` | `for (int x : v) std::cout << x << std::endl;` |
-| | V814 | Calling `std::find` on an associative container | `std::find(m.begin(), m.end(), k)` |
-| **types** | V547 | Comparison between signed and unsigned integer types | `if (s < u)` (`int` vs `unsigned`) |
-| | V550 | Direct `==` / `!=` comparison on floating-point values | `if (d1 == d2)` |
-| | V901 | Implicit narrowing conversion may lose precision or truncate | `int x = d1;`, `int y = big;` |
-| | V902 | C-style cast used instead of C++ named cast | `int x = (int)d1;` |
-
+| **exceptions** | V509 | `throw` inside a destructor or `noexcept` function | `~BadDtor() { throw …; }` |
+| | V746 | Exception object caught by value instead of `const&` | `catch (std::runtime_error e)` |
+| | V903 | Empty `catch` block silently swallows exceptions *(custom)* | `catch (...) {}` |
+| | V904 | Unreachable or shadowed `catch` handler *(custom)* | `catch (std::exception&) … catch (std::runtime_error&)` |
+| **containers** | V783 | Container modified inside a range-based `for` loop | `for (int x : v) v.push_back(4);` |
+| | V815 | Comparing `size()` with `0` instead of calling `empty()` | `v.size() == 0`, `v.size() > 0` |
+| | V905 | Using `std::endl` inside a loop instead of `'\n'` *(custom)* | `for (int x : v) std::cout << x << std::endl;` |
+| | V906 | Calling `std::find` on an associative container *(custom)* | `std::find(m.begin(), m.end(), k)` |
+| **types** | V550 | Direct `==` / `!=` comparison on floating-point values | `if (d1 == d2)` |
+| | V555 | Comparison between signed and unsigned integer types | `if (s < u)` (`int` vs `unsigned`) |
+| | V901 | Implicit narrowing conversion may lose precision or truncate *(custom)* | `int x = d1;`, `int y = big;` |
+| | V902 | C-style cast used instead of C++ named cast *(custom)* | `int x = (int)d1;` |
 `main.cpp` in the repository contains an example of every rule, plus correct code (marked `OK`) that must not be reported.
 
 ---

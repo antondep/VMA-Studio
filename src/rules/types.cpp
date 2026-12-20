@@ -18,7 +18,7 @@ namespace
         return qt->isUnsignedIntegerType() && !qt->isBooleanType() && !qt->isCharType();
     }
 
-    // V547: signed vs unsigned comparison (e.g., int i < size_t n)
+    // V555: signed vs unsigned comparison (e.g., int i < size_t n)
     void signedUnsignedComparison(const BinaryOperator *op, ASTContext &ctx)
     {
         if (!op->isComparisonOp())
@@ -37,7 +37,7 @@ namespace
         if (auto v = intValue(op->getLHS()); v && !v->isNegative())
             return;
 
-        report(547, op->getOperatorLoc(), op->getSourceRange(),
+        report(555, op->getOperatorLoc(), op->getSourceRange(),
                "comparison between signed ('" + lhs.getAsString() + "') and unsigned ('" +
                    rhs.getAsString() + "') integer types",
                ctx);

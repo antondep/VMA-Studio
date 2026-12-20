@@ -21,7 +21,7 @@ namespace
                    ctx);
     }
 
-    // V502: a & 1 == 0  is parsed as  a & (1 == 0)
+    // V634: a & 1 == 0  is parsed as  a & (1 == 0)
     void bitwiseVsComparison(const BinaryOperator *op, ASTContext &ctx)
     {
         if (!op->isBitwiseOp())
@@ -32,7 +32,7 @@ namespace
             return bin && bin->isComparisonOp();
         };
         if (isBareComparison(op->getLHS()) || isBareComparison(op->getRHS()))
-            report(502, op->getOperatorLoc(), op->getSourceRange(),
+            report(634, op->getOperatorLoc(), op->getSourceRange(),
                    "suspicious precedence between bitwise '" + op->getOpcodeStr().str() +
                        "' and comparison operator",
                    ctx);
@@ -89,7 +89,7 @@ namespace
                    "variable or field is assigned to itself", ctx);
     }
 
-    // V606: x == 1 && x == 2  (always false),  x != 1 || x != 2  (always true)
+    // V547: x == 1 && x == 2  (always false),  x != 1 || x != 2  (always true)
     void alwaysTrueOrFalse(const BinaryOperator *op, ASTContext &ctx)
     {
         BinaryOperatorKind cmp;
@@ -124,7 +124,7 @@ namespace
         llvm::APSInt leftVal, rightVal;
         if (split(op->getLHS(), leftVar, leftVal) && split(op->getRHS(), rightVar, rightVal) &&
             sameExpr(leftVar, rightVar, ctx) && llvm::APSInt::compareValues(leftVal, rightVal) != 0)
-            report(606, op->getOperatorLoc(), op->getSourceRange(),
+            report(547, op->getOperatorLoc(), op->getSourceRange(),
                    std::string("expression is always ") + (cmp == BO_EQ ? "false" : "true"), ctx);
     }
 

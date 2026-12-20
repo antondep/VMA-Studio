@@ -57,7 +57,7 @@ namespace
         return true;
     }
 
-    // V811: c.size() == 0, c.size() != 0, c.size() > 0, 0 == c.size(), etc.
+    // V815: c.size() == 0, c.size() != 0, c.size() > 0, 0 == c.size(), etc.
     void sizeComparedWithZero(const BinaryOperator *op, ASTContext &ctx)
     {
         if (!op->isComparisonOp())
@@ -76,12 +76,12 @@ namespace
 
         if (matches)
         {
-            report(811, op->getOperatorLoc(), op->getSourceRange(),
+            report(815, op->getOperatorLoc(), op->getSourceRange(),
                    "use 'empty()' instead of comparing 'size()' with 0", ctx);
         }
     }
 
-    // V812: modifying a container while iterating over it in a range-based for loop
+    // V783: modifying a container while iterating over it in a range-based for loop
     bool isMutatingMethod(const std::string &name)
     {
         static const std::set<std::string> kMutating = {
@@ -101,7 +101,7 @@ namespace
             const Expr *obj = call->getImplicitObjectArgument();
             if (method && obj && asVar(obj) == containerVar && isMutatingMethod(method->getNameAsString()))
             {
-                report(812, call->getExprLoc(), call->getSourceRange(),
+                report(783, call->getExprLoc(), call->getSourceRange(),
                        "container '" + containerVar->getNameAsString() + "' is modified via '" +
                            method->getNameAsString() + "' inside a range-based 'for' loop",
                        ctx);
@@ -111,7 +111,7 @@ namespace
             checkMutatedInRangeFor(child, containerVar, ctx);
     }
 
-    // V813: std::endl inside a loop body
+    // V905 (custom): std::endl inside a loop body
     void checkEndlInLoop(const Stmt *s, ASTContext &ctx)
     {
         if (!s || isa<LambdaExpr>(s))
@@ -123,7 +123,7 @@ namespace
             {
                 if (fd->getQualifiedNameAsString() == "std::endl")
                 {
-                    report(813, dre->getBeginLoc(), dre->getSourceRange(),
+                    report(905, dre->getBeginLoc(), dre->getSourceRange(),
                            "use '\\n' instead of 'std::endl' inside a loop to avoid flushing on every iteration",
                            ctx);
                 }
@@ -133,7 +133,7 @@ namespace
             checkEndlInLoop(child, ctx);
     }
 
-    // V814: std::find(m.begin(), m.end(), key) on associative container
+    // V906 (custom): std::find(m.begin(), m.end(), key) on associative container
     void stdFindOnAssociative(const CallExpr *call, ASTContext &ctx)
     {
         const FunctionDecl *callee = call->getDirectCallee();
@@ -147,7 +147,7 @@ namespace
         if (!obj || !isAssociativeContainerType(obj->getType()))
             return;
 
-        report(814, call->getBeginLoc(), call->getSourceRange(),
+        report(906, call->getBeginLoc(), call->getSourceRange(),
                "use member '.find()' instead of 'std::find()' on associative container", ctx);
     }
 }

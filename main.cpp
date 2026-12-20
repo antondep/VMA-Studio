@@ -1,44 +1,65 @@
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <cstring>
 #include <iostream>
-#include <string>
-#include <vector>
 #include <map>
 #include <set>
+#include <stdexcept>
+#include <string>
+#include <vector>
 
 // ───────────── expressions ─────────────
 void expressions(int a, int b, int x, int *ptr, int arr[])
 {
-    int diff = b - b;                                  // 501
-    a = a;                                             // 570
-    if (a & 1 == 0) {}                                 // 502
-    if ((a & 1) == 0) {}                               // OK
-    if (x == 1 && x == 2) {}                           // 606
-    int q = a / 0;                                     // 609
-    q %= 0;                                            // 609
-    double half = a / b;                               // 636
-    double fine = static_cast<double>(a) / b;          // OK
-    int n = sizeof(arr) / sizeof(arr[0]);              // 514
+    int diff = b - b; // 501
+    a = a;            // 570
+    if (a & 1 == 0)
+    {
+    } // 634
+    if ((a & 1) == 0)
+    {
+    } // OK
+    if (x == 1 && x == 2)
+    {
+    }                                         // 547
+    int q = a / 0;                            // 609
+    q %= 0;                                   // 609
+    double half = a / b;                      // 636
+    double fine = static_cast<double>(a) / b; // OK
+    int n = sizeof(arr) / sizeof(arr[0]);     // 514
     int real[10];
-    int m = sizeof(real) / sizeof(real[0]);            // OK
-    real[10] = 0;                                      // 557
-    int *end = &real[10];                              // OK
-    int big = 1 << 32;                                 // 610
-    int ok = 1 << 31;                                  // OK
-    (void)diff; (void)q; (void)half; (void)fine; (void)n; (void)m; (void)ptr;
-    (void)end; (void)big; (void)ok;
+    int m = sizeof(real) / sizeof(real[0]); // OK
+    real[10] = 0;                           // 557
+    int *end = &real[10];                   // OK
+    int big = 1 << 32;                      // 610
+    int ok = 1 << 31;                       // OK
+    (void)diff;
+    (void)q;
+    (void)half;
+    (void)fine;
+    (void)n;
+    (void)m;
+    (void)ptr;
+    (void)end;
+    (void)big;
+    (void)ok;
 }
 
 // ───────────── conditions ─────────────
 void conditions(int a, int x)
 {
-    if (x == 1) {
-    } else if (x == 2) {
-    } else if (x == 1) {                               // 517
+    if (x == 1)
+    {
+    }
+    else if (x == 2)
+    {
+    }
+    else if (x == 1)
+    { // 517
     }
 
-    if (x)                                             // 523
+    if (x) // 523
     {
         x = 42;
     }
@@ -47,41 +68,66 @@ void conditions(int a, int x)
         x = 42;
     }
 
-    if (a && true) {}                                  // 560
-    if (a = 3) {}                                      // 593
-    if ((a = 3)) {}                                    // OK
-    if (x > 10);                                       // 529
-        x = 0;
+    if (a && true)
+    {
+    } // 560
+    if (a = 3)
+    {
+    } // 593
+    if ((a = 3))
+    {
+    } // OK
+    if (x > 10)
+        ; // 529
+    x = 0;
 }
-
 
 // ───────────── loops ─────────────
 void loops(int n)
 {
     int j = 0;
-    for (int i = 0; i < 10; ++j) {}                    // 533
-    for (int i = 0; n > i; ++i) {}                     // OK
-    for (int i = 0; i > 10; ++i) {}                    // 534 + 654
-    for (int i = 10; i < 5; ++i) {}                    // 654
-    for (unsigned int i = 10; i >= 0; --i) {}          // 621
-    for (int i = 0; i < n; ++i);                       // 529
+    for (int i = 0; i < 10; ++j)
+    {
+    } // 533
+    for (int i = 0; n > i; ++i)
+    {
+    } // OK
+    for (int i = 0; i > 10; ++i)
+    {
+    } // 534 + 654
+    for (int i = 10; i < 5; ++i)
+    {
+    } // 654
+    for (unsigned int i = 10; i >= 0; --i)
+    {
+    } // 621
+    for (int i = 0; i < n; ++i)
+        ; // 529
     {
         j++;
     }
     unsigned u = 5;
-    while (u >= 0) { u--; }                            // 621
-    while (j = n) { break; }                           // 593 + 612
+    while (u >= 0)
+    {
+        u--;
+    } // 621
+    while (j = n)
+    {
+        break;
+    } // 593 + 612
     const char *p = "abc";
-    while (*p++);                                      // OK
+    while (*p++)
+        ; // OK
     for (int i = 0; i < n; ++i)
     {
         j += i;
-        break;                                         // 612
+        break; // 612
     }
     for (int i = 0; i < n; ++i)
     {
-        if (i == 2) continue;
-        break;                                         // OK 
+        if (i == 2)
+            continue;
+        break; // OK
     }
 }
 
@@ -91,23 +137,26 @@ int switches(int x)
     int r = 0;
     switch (x)
     {
-        r = -1;                                        // 622
+        r = -1; // 622
     case 1:
         r = 1;
-    case 2:                                            // 796
+    case 2: // 796
         r = 2;
         break;
     case 3:
-    case 4:                                            // OK 
+    case 4: // OK
         r = 4;
         [[fallthrough]];
-    case 5:                                            // OK
+    case 5: // OK
         return 5;
     case 6:
-        if (r) break; else return 0;
-    case 7:                                            // OK
+        if (r)
+            break;
+        else
+            return 0;
+    case 7: // OK
         exit(1);
-    default:                                           // OK
+    default: // OK
         r = 0;
     }
     return r;
@@ -118,12 +167,12 @@ void statements(int a, int b, std::vector<int> &v)
 {
     int x = 0;
     x = a;
-    x = b;                                             // 519
-    x = x + 1;                                         // OK 
-    v.empty();                                         // 530
-    std::remove(v.begin(), v.end(), 0);                // 530
+    x = b;                                                // 519
+    x = x + 1;                                            // OK
+    v.empty();                                            // 530
+    std::remove(v.begin(), v.end(), 0);                   // 530
     v.erase(std::remove(v.begin(), v.end(), 0), v.end()); // OK
-    a == b;                                            // 607
+    a == b;                                               // 607
     (void)x;
 }
 
@@ -131,40 +180,42 @@ void statements(int a, int b, std::vector<int> &v)
 void memory(char *dst, const char *src)
 {
     char buf[16];
-    memset(buf, sizeof(buf), 0);                       // 575
-    memset(buf, 0, sizeof(buf));                       // OK
-    memcpy(dst, src, sizeof(dst));                     // 579
+    memset(buf, sizeof(buf), 0);   // 575
+    memset(buf, 0, sizeof(buf));   // OK
+    memcpy(dst, src, sizeof(dst)); // 579
     int *arr = new int[10];
-    delete arr;                                        // 611
+    delete arr; // 611
     int *one = new int(5);
-    delete[] one;                                      // 611
+    delete[] one; // 611
     int *fine = new int[3];
-    delete[] fine;                                     // OK
+    delete[] fine; // OK
 }
 
 // ───────────── declarations ─────────────
-int noReturn(int a)                                    // 591
+int noReturn(int a) // 591
 {
     a++;
 }
 
-int throws(int a)                                      // OK
+int throws(int a) // OK
 {
     throw a;
 }
 
 void overwritten(int count, int &out)
 {
-    count = 10;                                        // 763
-    out = count;                                       // OK
+    count = 10;  // 763
+    out = count; // OK
 }
 
 void declarations()
 {
-    int x = x + 1;                                     // 573
-    void *self = &self;                                // OK 
-    int size = sizeof(size);                           // OK 
-    (void)x; (void)self; (void)size;
+    int x = x + 1;           // 573
+    void *self = &self;      // OK
+    int size = sizeof(size); // OK
+    (void)x;
+    (void)self;
+    (void)size;
 }
 
 // ───────────── exceptions ─────────────
@@ -172,13 +223,13 @@ struct BadDtor
 {
     ~BadDtor()
     {
-        throw std::runtime_error("boom"); // 801
+        throw std::runtime_error("boom"); // 509
     }
 };
 
 void noexceptThrow() noexcept
 {
-    throw std::runtime_error("boom"); // 801
+    throw std::runtime_error("boom"); // 509
 }
 
 void normalThrow() // OK
@@ -192,7 +243,7 @@ void exceptions()
     {
         normalThrow();
     }
-    catch (std::runtime_error e) // 802
+    catch (std::runtime_error e) // 746
     {
         std::cout << e.what() << "\n";
     }
@@ -212,7 +263,7 @@ void exceptions()
     }
     catch (...)
     {
-    } // 803
+    } // 903
 
     try
     {
@@ -222,7 +273,7 @@ void exceptions()
     {
         std::cout << e.what() << "\n";
     }
-    catch (const std::runtime_error &e) // 804
+    catch (const std::runtime_error &e) // 904
     {
         std::cout << e.what() << "\n";
     }
@@ -235,7 +286,7 @@ void exceptions()
     {
         std::cout << "all\n";
     }
-    catch (const std::exception &e) // 804
+    catch (const std::exception &e) // 904
     {
         (void)e;
     }
@@ -261,13 +312,13 @@ void containers()
 
     if (v.size() == 0)
     {
-    } // 811
+    } // 815
     if (v.size() > 0)
     {
-    } // 811
+    } // 815
     if (0 != v.size())
     {
-    } // 811
+    } // 815
     if (v.empty())
     {
     } // OK
@@ -275,12 +326,12 @@ void containers()
     for (int x : v)
     {
         if (x == 2)
-            v.push_back(4); // 812
+            v.push_back(4); // 783
     }
 
     for (int x : v)
     {
-        std::cout << x << std::endl; // 813
+        std::cout << x << std::endl; // 905
     }
 
     for (int x : v)
@@ -289,11 +340,11 @@ void containers()
     }
 
     std::map<int, std::string> m{{1, "a"}, {2, "b"}};
-    auto it1 = std::find(m.begin(), m.end(), std::pair<const int, std::string>(1, "a")); // 814
+    auto it1 = std::find(m.begin(), m.end(), std::pair<const int, std::string>(1, "a")); // 906
     auto it2 = m.find(1);                                                                // OK
 
     std::set<int> s{1, 2, 3};
-    auto it3 = std::find(s.begin(), s.end(), 2); // 814
+    auto it3 = std::find(s.begin(), s.end(), 2); // 906
     auto it4 = s.find(2);                        // OK
 
     (void)it1;
@@ -307,17 +358,17 @@ void types(int s, unsigned u, long long big, double d1, double d2)
 {
     if (s < u)
     {
-    } // 547
+    } // 555
     if (u < 10)
     {
-    } // OK 
+    } // OK
 
     int truncated = d1;                      // 901
     int narrowed = big;                      // 901
     int explicitCast = static_cast<int>(d1); // OK
 
     int cstyle = (int)d1; // 902
-    (void)cstyle;         // OK 
+    (void)cstyle;         // OK
 
     if (d1 == d2)
     {
@@ -351,6 +402,7 @@ int main()
     (void)noexceptThrow;
     BadDtor bd;
     (void)bd;
-    (void)noReturn; (void)throws;
+    (void)noReturn;
+    (void)throws;
     return 0;
 }

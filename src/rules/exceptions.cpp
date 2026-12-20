@@ -17,7 +17,7 @@ namespace
         return derived->isDerivedFrom(base);
     }
 
-    // V801: throw inside destructor or noexcept function
+    // V509: throw inside destructor or noexcept function
     void checkThrowInNoexcept(const CXXThrowExpr *throwExpr, const FunctionDecl *enclosingFn, ASTContext &ctx)
     {
         if (!enclosingFn)
@@ -31,12 +31,12 @@ namespace
         if (isDtor || isNoexcept)
         {
             std::string reason = isDtor ? "destructor" : "noexcept function";
-            report(801, throwExpr->getThrowLoc(), throwExpr->getSourceRange(),
+            report(509, throwExpr->getThrowLoc(), throwExpr->getSourceRange(),
                    "'throw' inside a " + reason + " will call std::terminate", ctx);
         }
     }
 
-    // V802: catch (MyException e) instead of catch (const MyException& e)
+    // V746: catch (MyException e) instead of catch (const MyException& e)
     void catchByValue(const CXXCatchStmt *catchStmt, ASTContext &ctx)
     {
         const VarDecl *var = catchStmt->getExceptionDecl();
@@ -49,24 +49,24 @@ namespace
 
         if (qt->isRecordType())
         {
-            report(802, var->getLocation(), catchStmt->getSourceRange(),
+            report(746, var->getLocation(), catchStmt->getSourceRange(),
                    "exception of type '" + qt.getAsString() + "' is caught by value; consider catching by const reference",
                    ctx);
         }
     }
 
-    // V803: catch (...) {}
+    // V903 (custom): catch (...) {}
     void emptyCatchBlock(const CXXCatchStmt *catchStmt, ASTContext &ctx)
     {
         const auto *block = dyn_cast_or_null<CompoundStmt>(catchStmt->getHandlerBlock());
         if (!block || !block->body_empty())
             return;
 
-        report(803, catchStmt->getCatchLoc(), SourceRange(catchStmt->getCatchLoc(), block->getRBracLoc()),
+        report(903, catchStmt->getCatchLoc(), SourceRange(catchStmt->getCatchLoc(), block->getRBracLoc()),
                "empty 'catch' block silently swallows the exception", ctx);
     }
 
-    // V804: catch (Base&) before catch (Derived&)
+    // V904 (custom): catch (Base&) before catch (Derived&)
     void unreachableCatchHandlers(const CXXTryStmt *tryStmt, ASTContext &ctx)
     {
         unsigned num = tryStmt->getNumHandlers();
@@ -80,7 +80,7 @@ namespace
                 if (i + 1 < num)
                 {
                     const CXXCatchStmt *next = tryStmt->getHandler(i + 1);
-                    report(804, next->getCatchLoc(), next->getSourceRange(),
+                    report(904, next->getCatchLoc(), next->getSourceRange(),
                            "catch handler is unreachable because 'catch (...)' appeared earlier", ctx);
                 }
                 break;
@@ -105,7 +105,7 @@ namespace
 
                 if (earlierRec == laterRec || isDerivedFrom(laterRec, earlierRec))
                 {
-                    report(804, later->getCatchLoc(), later->getSourceRange(),
+                    report(904, later->getCatchLoc(), later->getSourceRange(),
                            "catch handler for '" + laterType.getAsString() + "' is shadowed by earlier handler for '" +
                                earlierType.getAsString() + "'",
                            ctx);
