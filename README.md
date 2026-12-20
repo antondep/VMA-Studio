@@ -16,6 +16,8 @@ main.cpp:7:11: warning: suspicious precedence between bitwise '&' and comparison
 ## Rules
 The analyzer has **42 rules**, grouped by the kind of code they check. Each group is one file in `src/rules/`. Rules `V901`–`V906` are custom VMA-Studio diagnostics; the rest follow PVS-Studio numbering.
 
+The analyzer has **42 rules**, grouped by the kind of code they check. Each group is one file in `src/rules/`. Rules `V901`–`V907` are custom VMA-Studio diagnostics; the rest follow PVS-Studio numbering.
+
 | Group | ID | What it detects | Example |
 |-------|----|-----------------|---------|
 | **expressions** | V501 | Identical sub-expressions on both sides of an operator | `b - b`, `x == x` |
@@ -31,7 +33,7 @@ The analyzer has **42 rules**, grouped by the kind of code they check. Each grou
 | | V523 | `then` branch is identical to the `else` branch | `if (c) x = 42; else x = 42;` |
 | | V529 | Odd semicolon after `if` / `for` / `while` | `if (x > 10); x = 0;` |
 | | V560 | Part of a condition is a constant `true` / `false` | `if (a && true)` |
-| | V593 | Assignment used as a condition (`if` and loops) | `if (a = 3)`, `while (x = n)` |
+| | V593 | Consider reviewing the expression of the `A = B == C` kind *(simplified to assignment used as a condition)* | `if (a = 3)`, `while (x = n)` |
 | **loops** | V533 | Loop condition checks one variable, increment changes another | `for (i = 0; i < 10; ++j)` |
 | | V534 | Loop counter moves away from its bound | `for (i = 0; i > 10; ++i)` |
 | | V612 | Unconditional `break` / `return` at the end of a loop body | `while (x) { …; break; }` |
@@ -40,11 +42,11 @@ The analyzer has **42 rules**, grouped by the kind of code they check. Each grou
 | **switch** | V622 | Statement before the first `case` is never executed | `switch (x) { r = -1; case 1: … }` |
 | | V796 | A `case` falls through into the next one without `break` | `case 1: r = 1; case 2: …` |
 | **statements** | V519 | Variable assigned twice in a row, the first value is lost | `x = a; x = b;` |
-| | V530 | Result of `empty()` / `std::remove()` is not used | `v.empty();` (meant `v.clear()`) |
+| | V530 | Return value of function is required to be used (`empty()`, `std::remove()`) | `v.empty();` (meant `v.clear()`) |
 | | V607 | Expression result is not used | `a == b;` (meant `a = b;`) |
 | **memory** | V575 | `memset` called with size 0 | `memset(buf, sizeof(buf), 0)` |
 | | V579 | `sizeof` of a pointer used as a buffer size | `memcpy(dst, src, sizeof(dst))` with `char *dst` |
-| | V611 | `new[]` released with `delete` (or `new` with `delete[]`) | `int *p = new int[10]; delete p;` |
+| | V611 | Memory allocation and deallocation methods are incompatible (`new[]` / `delete`, `new` / `delete[]`) | `int *p = new int[10]; delete p;` |
 | **declarations** | V573 | Variable used in its own initialization | `int x = x + 1;` |
 | | V591 | Non-void function has no `return` | `int f(int a) { a++; }` |
 | | V763 | Parameter overwritten before it is used | `void f(int n) { n = 10; … }` |
@@ -52,14 +54,15 @@ The analyzer has **42 rules**, grouped by the kind of code they check. Each grou
 | | V746 | Exception object caught by value instead of `const&` | `catch (std::runtime_error e)` |
 | | V903 | Empty `catch` block silently swallows exceptions *(custom)* | `catch (...) {}` |
 | | V904 | Unreachable or shadowed `catch` handler *(custom)* | `catch (std::exception&) … catch (std::runtime_error&)` |
-| **containers** | V783 | Container modified inside a range-based `for` loop | `for (int x : v) v.push_back(4);` |
-| | V815 | Comparing `size()` with `0` instead of calling `empty()` | `v.size() == 0`, `v.size() > 0` |
+| **containers** | V783 | Dereferencing of invalid iterator *(detects container modification inside range-based `for`)* | `for (int x : v) v.push_back(4);` |
+| | V815 | Decreased performance: consider replacing expression *(detects `size()` compared with `0` instead of `empty()`)* | `v.size() == 0`, `v.size() > 0` |
 | | V905 | Using `std::endl` inside a loop instead of `'\n'` *(custom)* | `for (int x : v) std::cout << x << std::endl;` |
 | | V906 | Calling `std::find` on an associative container *(custom)* | `std::find(m.begin(), m.end(), k)` |
-| **types** | V550 | Direct `==` / `!=` comparison on floating-point values | `if (d1 == d2)` |
-| | V555 | Comparison between signed and unsigned integer types | `if (s < u)` (`int` vs `unsigned`) |
+| **types** | V550 | Suspicious precise comparison of floating-point values (`==` / `!=`) | `if (d1 == d2)` |
 | | V901 | Implicit narrowing conversion may lose precision or truncate *(custom)* | `int x = d1;`, `int y = big;` |
 | | V902 | C-style cast used instead of C++ named cast *(custom)* | `int x = (int)d1;` |
+| | V907 | Comparison between signed and unsigned integer types *(custom)* | `if (s < u)` (`int` vs `unsigned`) |
+
 `main.cpp` in the repository contains an example of every rule, plus correct code (marked `OK`) that must not be reported.
 
 ---

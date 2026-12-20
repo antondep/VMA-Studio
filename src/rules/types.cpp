@@ -18,7 +18,7 @@ namespace
         return qt->isUnsignedIntegerType() && !qt->isBooleanType() && !qt->isCharType();
     }
 
-    // V555: signed vs unsigned comparison (e.g., int i < size_t n)
+    // V907: signed vs unsigned comparison (e.g., int i < size_t n)
     void signedUnsignedComparison(const BinaryOperator *op, ASTContext &ctx)
     {
         if (!op->isComparisonOp())

@@ -81,7 +81,7 @@ const std::vector<RuleInfo> &allRules()
         {905, "containers", "Use '\\n' instead of 'std::endl' inside a loop"},
         {906, "containers", "Use member '.find()' instead of 'std::find()' on associative container"},
         {550, "types", "Direct equality comparison on floating-point values"},
-        {555, "types", "Comparison between signed and unsigned integer types"},
+        {907, "types", "Comparison between signed and unsigned integer types"},
         {901, "types", "Implicit narrowing conversion may lose precision or truncate"},
         {902, "types", "C-style cast used instead of C++ named cast"},
     };
