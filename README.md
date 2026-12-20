@@ -51,8 +51,8 @@ The analyzer has **42 rules**, grouped by the kind of code they check. Each grou
 | | V591 | Non-void function has no `return` | `int f(int a) { a++; }` |
 | | V763 | Parameter overwritten before it is used | `void f(int n) { n = 10; … }` |
 | **exceptions** | V509 | `throw` inside a destructor or `noexcept` function | `~BadDtor() { throw …; }` |
+| | V565 | Empty `catch` block silently swallows exceptions *(custom)* | `catch (...) {}` |
 | | V746 | Exception object caught by value instead of `const&` | `catch (std::runtime_error e)` |
-| | V903 | Empty `catch` block silently swallows exceptions *(custom)* | `catch (...) {}` |
 | | V904 | Unreachable or shadowed `catch` handler *(custom)* | `catch (std::exception&) … catch (std::runtime_error&)` |
 | **containers** | V783 | Dereferencing of invalid iterator *(detects container modification inside range-based `for`)* | `for (int x : v) v.push_back(4);` |
 | | V815 | Decreased performance: consider replacing expression *(detects `size()` compared with `0` instead of `empty()`)* | `v.size() == 0`, `v.size() > 0` |
