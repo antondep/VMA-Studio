@@ -131,13 +131,13 @@ Tested on Ubuntu 24.04.
 ### 1. Install dependencies
 
 ```bash
-sudo apt install -y git build-essential cmake clang-18 llvm-18-dev libclang-18-dev libzstd-dev
+sudo apt install -y git build-essential cmake clang llvm-dev libclang-dev libzstd-dev
 ```
 
 ### 2. Clone and build
 
 ```bash
-git clone https://github.com/<your-account>/VMA-Studio.git
+git clone https://github.com/antondep/VMA-Studio.git
 cd VMA-Studio
 cmake -S . -B build
 cmake --build build -j$(nproc)
@@ -209,6 +209,7 @@ Everything after `--` is passed to the compiler (`-std=c++20`, `-Iinclude`, `-DD
 | Option | Description |
 |--------|-------------|
 | `--rules=501,517` | Run only the listed rules (`V501` is accepted too) |
+| `--sup-rules=517` | Run all rules except the listed (`V517` is accepted too) |
 | `--list-rules` | Print all rules and exit |
 | `--format=json` | Machine-readable output with exact ranges (used by the extension) |
 | `--no-color` | Disable colors (also disabled automatically when output is not a terminal, or when `NO_COLOR` is set) |

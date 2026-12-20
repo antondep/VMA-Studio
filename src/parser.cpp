@@ -21,6 +21,11 @@ static cl::opt<std::string> RulesOpt(
     cl::desc("Comma-separated list of rules to run, e.g. --rules=501,517 (default: all)"),
     cl::value_desc("ids"), cl::cat(AnalyzerCategory));
 
+static cl::opt<std::string> SupRulesOpt(
+    "sup-rules",
+    cl::desc("Comma-separated list of rules not to run, e.g. --sup-rules=501,517 (default: nona)"),
+    cl::value_desc("ids"), cl::cat(AnalyzerCategory));
+
 static cl::opt<OutputFormat> Format(
     "format", cl::desc("Output format"),
     cl::values(clEnumValN(OutputFormat::Text, "text", "Human-readable, clang-style (default)"),
@@ -53,6 +58,7 @@ static cl::extrahelp MoreHelp(
     "\nExamples:\n"
     "  analyzer main.cpp --\n"
     "  analyzer --rules=501,517 main.cpp -- -std=c++20\n"
+    "  analyzer --sup-rules=517 main.cpp (to suppress some rules checking)\n"
     "  analyzer -p build src/foo.cpp          (use compile_commands.json)\n"
     "  analyzer --format=json main.cpp --     (machine-readable output)\n"
     "\nExit codes: 0 = no issues, 1 = issues found, 2 = usage/compilation error\n");
@@ -243,6 +249,26 @@ int main(int argc, const char **argv)
     reporter.setColorEnabled(color);
     reporter.setFormat(Format);
     reporter.setIncludeHeaders(IncludeHeaders);
+
+    if (!SupRulesOpt.empty() && !RulesOpt.empty()) {
+        std::cerr << "Can't specify both enable and disable rules\n";
+        return 1;
+    }
+
+    if (!SupRulesOpt.empty()) {
+        std::set<int> sup_rules;
+        if (!parseRules(SupRulesOpt, sup_rules)) {
+            return 2;
+        }
+        std::set<int> enable_rules;
+        for (auto& el: allRules()) {
+            if (sup_rules.find(el.id) != sup_rules.end()) {
+                continue;
+            }
+            enable_rules.emplace(el.id);
+        }
+        reporter.setEnabledRules(std::move(enable_rules));
+    }
 
     if (!RulesOpt.empty())
     {
