@@ -6,7 +6,7 @@
 - directly in **VS Code**, through the included extension.
 
 ```
-main.cpp:7:11: warning: suspicious precedence between bitwise '&' and comparison operator [502]
+main.cpp:7:11: warning: suspicious precedence between bitwise '&' and comparison operator [634]
     7 |     if (a & 1 == 0){}
       |         ~~^~~~~~~~
 ```
@@ -107,7 +107,7 @@ VMA-Studio/
 │   ├── diagnostics.cpp       # list of rules, text and JSON output
 │   ├── utils.cpp
 │   └── rules/
-│       ├── expressions.cpp   # 501 502 514 557 570 606 609 610 636
+│       ├── expressions.cpp   # 501 514 557 570 606 609 610 634 636
 │       ├── conditions.cpp    # 517 523 529 560 593
 │       ├── loops.cpp         # 533 534 612 621 654
 │       ├── switch.cpp        # 622 796
@@ -193,7 +193,7 @@ Click **VMA** in the bottom status bar to open the log.
 - **`⊘ VMA` in the status bar.** The analyzer was not found. Repeat step 4.
 - **The extension is not listed in the Extensions tab.** Repeat step 5 and make sure you selected the `vscode-extension` folder itself, not the repository root.
 - **Red marks with the source `clang`.** This is not a rule warning. It means the analyzer could not compile that part of the code, so that part was not checked. You can hide these marks in Settings (`Ctrl+,`) → `vmaAnalyzer.showCompilerErrors`.
-- **`libclangBasic.a does not exist` during build.** Run `sudo apt install libclang-18-dev llvm-18-dev`, then `rm -rf build` and build again.
+- **`libclangBasic.a does not exist` during build.** Run `sudo apt install libclang-dev llvm-dev`, then `rm -rf build` and build again.
 
 ---
 
