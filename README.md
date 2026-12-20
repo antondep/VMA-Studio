@@ -12,10 +12,8 @@ main.cpp:7:11: warning: suspicious precedence between bitwise '&' and comparison
 ```
 
 ---
-
+By this [link](https://docs.google.com/spreadsheets/d/1F_PxmYg7sTAKW9_im66rfd0tXuvqJ4x9bOGKyeN5JUE/edit?usp=sharing) you can find a table containing priority tagged PVS-studio warnings that we have implemented and are planning to implement (in the priority order). You can suggest some warnings to be implemented faster either by commenting them in the table or by filling up an issue in this GitHub repository
 ## Rules
-The analyzer has **42 rules**, grouped by the kind of code they check. Each group is one file in `src/rules/`. Rules `V901`–`V906` are custom VMA-Studio diagnostics; the rest follow PVS-Studio numbering.
-
 The analyzer has **42 rules**, grouped by the kind of code they check. Each group is one file in `src/rules/`. Rules `V901`–`V907` are custom VMA-Studio diagnostics; the rest follow PVS-Studio numbering.
 
 | Group | ID | What it detects | Example |
